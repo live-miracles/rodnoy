@@ -42,7 +42,7 @@ uv run rodnoy
 |---|---|
 | Format | `uv run ruff format` |
 | Lint | `uv run ruff check` |
-| Type check | `uv run pyright` |
+| Type check | `uv run ty check` |
 | Test | `uv run pytest` |
 
 ## Licence

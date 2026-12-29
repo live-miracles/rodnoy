@@ -11,6 +11,6 @@ Checks, also run by the pre-commit hook (`git config core.hooksPath .githooks`) 
 ```sh
 uv run ruff format
 uv run ruff check
-uv run pyright
+uv run ty check
 uv run pytest
 ```
