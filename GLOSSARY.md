@@ -21,7 +21,7 @@ What rodnoy sends for one Target language: the translated voice, with the transl
 _Avoid_: Programme, output, stream, track
 
 **Term list**:
-A list of words and names, kept by each user of rodnoy, that must not be translated, each with one fixed spelling per Target language.
+A list of words and names, kept by each user of rodnoy, that must not be translated. Each has one base spelling per Target language, which may take that language's grammatical endings (Махамудра, Махамудру).
 _Avoid_: Glossary, dictionary, vocabulary
 
 **Operator**:
