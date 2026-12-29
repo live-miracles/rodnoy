@@ -1,3 +1,5 @@
+import pytest
+
 from rodnoy.terms import Term, TermList
 
 MAHAMUDRA = Term(
@@ -73,3 +75,39 @@ def test_a_pronunciation_hint_keeps_the_grammatical_ending() -> None:
 
 def test_a_term_without_a_hint_is_spoken_as_spelled() -> None:
     assert TERMS.pronounce("Ваша садхана", "ru") == "Ваша садхана"
+
+
+@pytest.mark.parametrize("form", ["Шива", "Шиве", "Шивой"])
+def test_a_four_letter_spelling_may_take_an_ending(form: str) -> None:
+    shiva = TermList((Term(source="Shiva", spellings={"ru": "Шива"}),))
+
+    assert shiva.missing("Shiva", f"О {form}.", "ru") == []
+
+
+def test_a_four_letter_spelling_does_not_match_an_unrelated_word() -> None:
+    yoga = TermList((Term(source="yoga", spellings={"ru": "йога"}),))
+
+    assert yoga.missing("yoga", "Ешьте йогурт.", "ru") != []
+
+
+def test_a_letter_that_only_looks_the_same_in_another_case_is_no_error() -> None:
+    shiva = TermList((Term(source="Shiva", variants=("siva",)),))
+
+    assert shiva.correct("sıva and siva").endswith("and Shiva")
+
+
+def test_terms_are_found_in_text_without_spaces() -> None:
+    yoga = TermList(
+        (
+            Term(
+                source="瑜伽",
+                variants=("鱼家",),
+                spellings={"ja": "瑜伽"},
+                pronunciations={"ja": "ヨガ"},
+            ),
+        )
+    )
+
+    assert yoga.correct("今天的鱼家课") == "今天的瑜伽课"
+    assert len(yoga.spoken_in("今天的瑜伽课")) == 1
+    assert yoga.pronounce("今日の瑜伽です", "ja") == "今日のヨガです"

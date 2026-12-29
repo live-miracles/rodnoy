@@ -1,6 +1,6 @@
 # A small installer, with large parts downloaded on first run
 
-Rodnoy needs about 2.5 GB of parts besides its own code: NVIDIA's CUDA libraries for Whisper (about 1 GB), the Whisper model (about 1.5 GB), MediaMTX and ffmpeg, Piper, and one Voice per Target language. Bundled, the installer would be about 2 GB, and every update would download it again.
+Rodnoy needs about 4 GB of parts besides its own code: NVIDIA's CUDA libraries and other Python packages for Whisper (about 2 GB), the Whisper model (about 1.5 GB), MediaMTX and ffmpeg, Piper, and one Voice per Target language. Bundled, the installer would be gigabytes in size, and every update would download it again.
 
 The installer therefore holds only rodnoy's code and [uv](https://docs.astral.sh/uv/). On first run, a setup screen downloads what is missing into `%LOCALAPPDATA%\rodnoy`, with a progress bar per part:
 
@@ -20,5 +20,5 @@ Updates replace only the small app; downloaded parts are kept, and a new release
 
 - The first run needs internet and takes a while, so a PC is set up before a show, not during it.
 - A small launcher, `rodnoy.exe`, installs Python and the few packages the window needs before the setup screen can appear.
-- A PC without internet is set up by copying `%LOCALAPPDATA%\rodnoy` from one that has everything; rodnoy finds the parts and downloads nothing. Python environments do not survive being moved, so uv's cache stays in that folder, and rodnoy puts the packages in place from it again.
+- A PC without internet is set up by copying `%LOCALAPPDATA%\rodnoy` from one that has everything; rodnoy finds the parts and downloads nothing. Python environments do not survive being moved, so uv's caches stay in that folder, and rodnoy puts the packages in place from them again.
 - Updates are offered at start-up, downloaded and installed only when the Operator clicks, and never while a Dub runs.

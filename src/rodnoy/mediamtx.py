@@ -1,15 +1,20 @@
 """Runs MediaMTX, the SRT server that receives the Source and offers the Dubs."""
 
 import json
+import logging
 import socket
 import subprocess
 import time
 from pathlib import Path
+from threading import Event, Lock, Thread
 
 from rodnoy import processes
 
 SOURCE_PATH = "source"
 _START_SECONDS = 10
+_RESTART_SECONDS = 1
+
+_log = logging.getLogger(__name__)
 
 
 class MediaMtxError(Exception):
@@ -17,6 +22,8 @@ class MediaMtxError(Exception):
 
 
 class MediaMtx:
+    """Runs until closed: should it crash during a show, it is started again."""
+
     def __init__(self, program: Path, folder: Path, srt_port: int) -> None:
         self.srt_port = srt_port
         config = folder / "mediamtx.json"
@@ -25,14 +32,16 @@ class MediaMtx:
         config.write_text(json.dumps(_config(srt_port)), encoding="utf-8")
         self._log_path = folder / "mediamtx.log"
         self._log = self._log_path.open("wb")
-        self._process = processes.start(
-            [program, config], stdout=self._log, stderr=subprocess.STDOUT
-        )
+        self._command = [program, config]
+        self._closed = Event()
+        self._lock = Lock()
+        self._process = self._start()
         try:
             self._wait_until_listening()
         except MediaMtxError:
             self.close()
             raise
+        Thread(target=self._keep_running, name="mediamtx", daemon=True).start()
 
     def url(self, action: str, path: str) -> str:
         """The address for this PC's own programs; `action` is `read` or `publish`."""
@@ -40,8 +49,25 @@ class MediaMtx:
         return f"srt://127.0.0.1:{self.srt_port}?streamid={action}:{path}&latency=50000"
 
     def close(self) -> None:
-        processes.stop(self._process)
-        self._log.close()
+        self._closed.set()
+        with self._lock:
+            processes.stop(self._process)
+            self._log.close()
+
+    def _start(self) -> subprocess.Popen[bytes]:
+        return processes.start(self._command, stdout=self._log, stderr=subprocess.STDOUT)
+
+    def _keep_running(self) -> None:
+        while True:
+            self._process.wait()
+            # The programs that read and publish connect again by themselves.
+            if self._closed.wait(_RESTART_SECONDS):
+                return
+            with self._lock:
+                if self._closed.is_set():
+                    return
+                _log.warning("MediaMTX had stopped and was started again")
+                self._process = self._start()
 
     def _wait_until_listening(self) -> None:
         deadline = time.monotonic() + _START_SECONDS

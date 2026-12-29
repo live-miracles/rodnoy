@@ -1,5 +1,5 @@
 import { byId, call, draw, element, languageOptions, showMessage } from "./dom.js";
-import { drawVoices, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
+import { drawVoices, hasVoice, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 
@@ -164,13 +164,17 @@ function drawUpdate(update) {
     const downloaded = update.status === "downloaded";
     return [
       element("span", {}, `Update available: rodnoy ${update.version}`),
-      update.status === "available" ? button("Download", "download_update") : "",
+      update.allowed && !downloaded ? button("Download", "download_update") : "",
       update.status === "downloading"
         ? element("progress", { max: update.total, value: update.received })
         : "",
-      update.may_install ? button("Install and restart", "install_update") : "",
-      downloaded && !update.may_install
-        ? element("span", { className: "hint" }, "Downloaded. Stop every Dub to install it.")
+      update.allowed && downloaded ? button("Install and restart", "install_update") : "",
+      !update.allowed && update.status !== "downloading"
+        ? element(
+            "span",
+            { className: "hint" },
+            `Stop every Dub to ${downloaded ? "install" : "download"} it.`,
+          )
         : "",
       update.error ? element("span", { className: "error" }, update.error) : "",
     ];
@@ -189,7 +193,9 @@ async function refresh() {
     const taken = state.dubs.map((dub) => dub.language);
     draw("add-dub", taken, () => [
       element("option", { value: "" }, "Add a Dub…"),
-      ...languageOptions(state.languages).filter((option) => !taken.includes(option.value)),
+      ...languageOptions(state.languages).filter(
+        ({ value }) => hasVoice(value) && !taken.includes(value),
+      ),
     ]);
     drawTranscript(state);
     drawTermLanguages(state);

@@ -92,6 +92,7 @@ def main() -> None:
         lambda: app.terms,
         lambda utterance: app.on_utterance(utterance),
         lambda language, event: app.on_dub(language, event),
+        lambda message: app.on_failure(message),
     )
     setup = Setup(all_parts(), lambda: app.ollama(), lambda: app.open_port())
     voices = VoiceStore(paths.VOICES, load_catalogue(), download)

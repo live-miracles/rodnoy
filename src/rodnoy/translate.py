@@ -1,6 +1,8 @@
 """Translates phrases with a local LLM served by Ollama."""
 
+import http.client
 import json
+import logging
 import urllib.error
 import urllib.request
 from collections import deque
@@ -14,6 +16,8 @@ _CONTEXT_PHRASES = 3
 _TIMEOUT = 15
 # Loading the model from disk takes much longer than translating.
 _LOAD_TIMEOUT = 180
+
+_log = logging.getLogger(__name__)
 
 
 class TranslationError(Exception):
@@ -46,17 +50,17 @@ class Translator:
         missing = terms.missing(text, translation, self._target)
         if missing:
             # Once only: a late Dub is worse than a misspelled term.
-            translation = self._ask(
-                [
-                    *messages,
-                    {"role": "assistant", "content": translation},
-                    {
-                        "role": "user",
-                        "content": "Translate it again, using these terms exactly as listed, "
-                        f"grammatical endings aside:\n{self._spellings(missing)}",
-                    },
-                ]
-            )
+            again = {
+                "role": "user",
+                "content": "Translate it again, using these terms exactly as listed, "
+                f"grammatical endings aside:\n{self._spellings(missing)}",
+            }
+            try:
+                translation = self._ask(
+                    [*messages, {"role": "assistant", "content": translation}, again]
+                )
+            except TranslationError as error:
+                _log.warning("Kept a translation with a misspelled term: %s", error)
         self._context.append((text, translation))
         return translation
 
@@ -117,5 +121,5 @@ class Translator:
         except urllib.error.HTTPError as error:
             detail = error.read().decode(errors="replace").strip()
             raise TranslationError(f"Ollama answered {error.code}: {detail}") from error
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, http.client.HTTPException) as error:
             raise TranslationError(f"Cannot reach Ollama at {self._url}: {error}") from error

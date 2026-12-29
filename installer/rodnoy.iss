@@ -61,7 +61,7 @@ begin
   Result := ExpandConstant('{param:UPDATE|no}') = 'yes';
 end;
 
-{ An update starts while rodnoy is still closing, so it waits; otherwise the user is asked. }
+{ An update starts while rodnoy is still closing, so it waits; otherwise the Operator is asked. }
 function IsClosed: Boolean;
 var
   Tenths: Integer;
@@ -107,6 +107,7 @@ begin
     DelTree(Data + '\env', True, True, True);
     DelTree(Data + '\python', True, True, True);
     DelTree(Data + '\cache', True, True, True);
+    DelTree(Data + '\cache-piper', True, True, True);
     DelTree(Data + '\parts', True, True, True);
     DelTree(Data + '\voices', True, True, True);
   end;

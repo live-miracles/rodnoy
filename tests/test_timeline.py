@@ -97,3 +97,45 @@ def test_a_late_phrase_is_still_spoken_when_nothing_newer_waits() -> None:
     timeline.add(speech("only", ended_at=0))
 
     assert timeline.next(100, now=20).text == "only"
+
+
+def dub_nonstop_speech(longer_by: float) -> tuple[list[float], int]:
+    """Two minutes of 8 s phrases without a pause; return each delay and how many were left out."""
+    timeline = Timeline(RATE)
+    delays: list[float] = []
+    left_out = 0
+    for tenth in range(1200):
+        now = tenth / 10
+        # Each phrase is ready to be spoken 2.5 s after the speaker ended it.
+        if tenth >= 105 and (tenth - 105) % 80 == 0:
+            seconds = 8 * longer_by / timeline.speed()
+            timeline.add(speech("phrase", seconds, ended_at=now - 2.5))
+        block = timeline.next(100, now)
+        left_out += len(block.skipped)
+        if block.started:
+            delays.append(block.delay)
+    return delays, left_out
+
+
+def test_nonstop_speech_that_gets_longer_in_translation_stays_within_five_seconds() -> None:
+    delays, left_out = dub_nonstop_speech(longer_by=1.2)
+
+    assert max(delays) <= 5
+    assert left_out == 0
+
+
+def test_speech_too_long_to_keep_up_with_loses_a_phrase_rather_than_falling_behind() -> None:
+    delays, left_out = dub_nonstop_speech(longer_by=1.3)
+
+    assert max(delays) <= 5
+    assert 0 < left_out < len(delays) / 2
+
+
+def test_a_dub_on_a_slow_pc_is_late_but_never_silent() -> None:
+    timeline = Timeline(RATE)
+    spoken = 0
+    for start in (20, 30, 40):
+        timeline.add(speech("late", seconds=2, ended_at=start - 9))
+        spoken += sum(voiced for _, voiced, _ in play(timeline, start, 5))
+
+    assert spoken == 60

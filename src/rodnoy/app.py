@@ -14,6 +14,7 @@ from rodnoy.languages import LANGUAGES, language_name
 from rodnoy.listener import Utterance
 from rodnoy.mediamtx import SOURCE_PATH, local_address
 from rodnoy.settings import Settings, load_settings, save_settings
+from rodnoy.storage import set_aside_if_broken
 from rodnoy.terms import Term, TermList, is_new_variant
 from rodnoy.terms_csv import read_csv, write_csv
 from rodnoy.terms_file import from_term, load_terms, save_terms, to_term
@@ -56,6 +57,11 @@ class App:
         self._settings_file = folder / "settings.json"
         self._terms_file = folder / "terms.json"
         self._lock = Lock()
+        broken = [
+            file.name
+            for file in (self._settings_file, self._terms_file)
+            if set_aside_if_broken(file)
+        ]
         self._settings = load_settings(self._settings_file)
         # Replaced as a whole when it changes, so the Dubs always read a complete list.
         self.terms = load_terms(self._terms_file)
@@ -64,6 +70,11 @@ class App:
         self._downloads: dict[str, dict[str, Any]] = {}
         self._error = ""
         self.open_port()
+        if broken:
+            self._error = (
+                f"Damaged, so rodnoy started without it: {', '.join(broken)}. The damaged file is "
+                f"kept in {folder}, with “.broken” after its name. {self._error}"
+            )
 
     def state(self) -> dict[str, Any]:
         """Everything the window shows."""
@@ -168,7 +179,7 @@ class App:
 
     def ollama(self) -> tuple[str, str]:
         """The address of Ollama and the translation model."""
-        return self._settings.ollama_url, self._settings.ollama_model
+        return self._settings.ollama_url.rstrip("/"), self._settings.ollama_model
 
     def _download_voice(self, key: str, progress: dict[str, Any]) -> None:
         try:
@@ -244,8 +255,14 @@ class App:
     def close(self) -> None:
         self._engine.close()
 
+    def on_failure(self, message: str) -> None:
+        """Show what stops every Dub, until speech is recognised again."""
+        with self._lock:
+            self._error = message
+
     def on_utterance(self, utterance: Utterance) -> None:
         with self._lock:
+            self._error = ""
             self._phrases[utterance.number] = {
                 "number": utterance.number,
                 "text": utterance.text,

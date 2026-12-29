@@ -12,6 +12,8 @@ export async function loadVoices() {
 export const installedVoices = (language) =>
   voices.filter((voice) => voice.language === language && voice.installed);
 
+export const hasVoice = (language) => voices.some((voice) => voice.language === language);
+
 export const voiceTitle = (voice) =>
   `${voice.name}, ${voice.gender}${voice.region ? ` (${voice.region})` : ""}`;
 
@@ -53,7 +55,11 @@ function voiceRow(voice, state) {
     element(
       "td",
       {},
-      element("span", { className: "address" }, licence),
+      element(
+        "a",
+        { className: "address", href: voice.card, target: "_blank", title: "Open the Voice's own page" },
+        licence,
+      ),
       voice.non_commercial
         ? element("div", { className: "warning" }, "Non-commercial use only")
         : null,

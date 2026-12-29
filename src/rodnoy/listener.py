@@ -1,5 +1,6 @@
 """Turns the Source into text, phrase by phrase, for every Dub."""
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -15,6 +16,8 @@ from rodnoy.terms import TermList
 
 # Goes on counting when another Listener takes over, so a number is never used twice.
 _numbers = count(1)
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -42,12 +45,14 @@ class Listener:
         guard: LanguageGuard,
         terms: Callable[[], TermList],
         on_utterance: Callable[[Utterance], None],
+        on_failure: Callable[[str], None],
     ) -> None:
         self._source = source
         self._recogniser = recogniser
         self._guard = guard
         self._terms = terms
         self._on_utterance = on_utterance
+        self._on_failure = on_failure
         self._phrases: SimpleQueue[tuple[Phrase, float, float] | None] = SimpleQueue()
         # Reading never waits for Whisper, or the Source would lose sound.
         self._threads = [
@@ -76,24 +81,31 @@ class Listener:
 
     def _recognise(self) -> None:
         while item := self._phrases.get():
-            phrase, ended_at, cut_at = item
-            language = ""
+            try:
+                self._recognise_phrase(*item)
+            except Exception as error:
+                # Whatever went wrong with this phrase, the Dubs must go on with the next.
+                _log.exception("A phrase could not be recognised")
+                self._on_failure(f"Speech recognition failed: {str(error) or type(error).__name__}")
 
-            def allows(heard: Heard) -> bool:
-                nonlocal language
-                language = heard.language
-                return self._guard.allows(heard)
+    def _recognise_phrase(self, phrase: Phrase, ended_at: float, cut_at: float) -> None:
+        language = ""
 
-            started = time.monotonic()
-            text = self._recogniser.recognise(phrase.audio, self._terms(), allows)
-            if text:
-                self._on_utterance(
-                    Utterance(
-                        number=next(_numbers),
-                        text=text,
-                        language=language,
-                        ended_at=ended_at,
-                        cut_seconds=cut_at - ended_at,
-                        recognise_seconds=time.monotonic() - started,
-                    )
+        def allows(heard: Heard) -> bool:
+            nonlocal language
+            language = heard.language
+            return self._guard.allows(heard)
+
+        started = time.monotonic()
+        text = self._recogniser.recognise(phrase.audio, self._terms(), allows)
+        if text:
+            self._on_utterance(
+                Utterance(
+                    number=next(_numbers),
+                    text=text,
+                    language=language,
+                    ended_at=ended_at,
+                    cut_seconds=cut_at - ended_at,
+                    recognise_seconds=time.monotonic() - started,
                 )
+            )

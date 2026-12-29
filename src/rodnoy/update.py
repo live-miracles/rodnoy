@@ -33,13 +33,13 @@ class Updater:
         version: str,
         feed: str,
         folder: Path,
-        may_install: Callable[[], bool],
+        all_stopped: Callable[[], bool],
         run_installer: Callable[[Path], None],
     ) -> None:
         self._version = version
         self._feed = feed
         self._folder = folder
-        self._may_install = may_install
+        self._all_stopped = all_stopped
         self._run_installer = run_installer
         self._lock = Lock()
         self._release: _Release | None = None
@@ -48,7 +48,7 @@ class Updater:
         self._error = ""
 
     def state(self) -> dict[str, Any]:
-        may_install = self._may_install()
+        all_stopped = self._all_stopped()
         with self._lock:
             release = self._release
             return {
@@ -57,7 +57,7 @@ class Updater:
                 "received": self._received,
                 "total": release.size if release else 0,
                 "error": self._error,
-                "may_install": self._status == "downloaded" and may_install,
+                "allowed": self._status in ("available", "downloaded") and all_stopped,
             }
 
     def check(self) -> None:
@@ -78,6 +78,8 @@ class Updater:
             release = self._release
             if release is None or self._status != "available":
                 return
+            if not self._all_stopped():
+                raise ValueError("Stop every Dub before downloading the update")
             self._status, self._received, self._error = "downloading", 0, ""
         Thread(target=self._download, args=(release,), daemon=True).start()
 
@@ -86,7 +88,7 @@ class Updater:
         with self._lock:
             if self._release is None or self._status != "downloaded":
                 raise ValueError("The update is not downloaded yet")
-            if not self._may_install():
+            if not self._all_stopped():
                 raise ValueError("Stop every Dub before installing the update")
             installer = self._installer(self._release)
         self._run_installer(installer)

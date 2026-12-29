@@ -42,10 +42,12 @@ class Engine:
         terms: Callable[[], TermList],
         on_utterance: Callable[[Utterance], None],
         on_dub: Callable[[str, DubEvent], None],
+        on_failure: Callable[[str], None],
     ) -> None:
         self._terms = terms
         self._on_utterance = on_utterance
         self._on_dub = on_dub
+        self._on_failure = on_failure
         self._lock = Lock()
         self._mediamtx: MediaMtx | None = None
         self._recogniser: Recogniser | None = None
@@ -70,11 +72,11 @@ class Engine:
             translator = Translator(
                 settings.ollama_url, settings.ollama_model, settings.source_language, language
             )
-            speaker, recogniser = self._load(translator, voice)
+            loaded_voice, recogniser = self._load(translator, voice)
             dub = Dub(
                 language,
                 translator,
-                speaker,
+                loaded_voice,
                 self._terms,
                 lambda event: self._on_dub(language, event),
             )
@@ -83,12 +85,12 @@ class Engine:
                 self._mediamtx.url("publish", language),
                 language,
                 dub.timeline,
-                speaker.sample_rate,
+                loaded_voice.sample_rate,
                 paths.HOME,
                 dub.on_block,
             )
             # A new dict, because the Listener's thread may be reading the old one.
-            self._dubs = {**self._dubs, language: _Running(translator, speaker, dub, sender)}
+            self._dubs = {**self._dubs, language: _Running(translator, loaded_voice, dub, sender)}
             if not self._listener:
                 self._source = SourceReader(paths.FFMPEG, self._mediamtx.url("read", SOURCE_PATH))
                 self._listener = Listener(
@@ -97,19 +99,20 @@ class Engine:
                     LanguageGuard(settings.source_language, settings.translate_others),
                     self._terms,
                     self._hear,
+                    self._on_failure,
                 )
 
     def _load(self, translator: Translator, voice: str) -> tuple[Voice, Recogniser]:
         with ThreadPoolExecutor() as pool:
-            speaker = pool.submit(Voice, paths.PIPER_PYTHON, paths.VOICES / f"{voice}.onnx")
+            loading_voice = pool.submit(Voice, paths.PIPER_PYTHON, paths.VOICES / f"{voice}.onnx")
             try:
                 # Before Whisper, so Ollama finds enough free GPU memory for the whole model.
                 translator.load()
                 self._recogniser = self._recogniser or Recogniser(paths.WHISPER)
             except Exception:
-                speaker.result().close()
+                loading_voice.result().close()
                 raise
-            return speaker.result(), self._recogniser
+            return loading_voice.result(), self._recogniser
 
     def stop(self, language: str) -> None:
         with self._lock:

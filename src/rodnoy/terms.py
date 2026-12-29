@@ -7,16 +7,20 @@ from dataclasses import dataclass, field
 from functools import partial
 
 # Scripts written without spaces between words: Thai, Lao, Khmer, Japanese kana and Chinese.
-_NO_SPACES = re.compile(r"[\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]")
+_UNSPACED = "\u0e00-\u0eff\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff"
 # Vowel signs, as in Hindi, belong to a word, but regex's \w leaves them out.
 _MARKS = "".join(
     chr(code) for code in range(0x300, 0x10000) if unicodedata.category(chr(code))[0] == "M"
 )
-_LETTER = rf"[\w{_MARKS}]"
 _GAP = rf"(?:[^\w{_MARKS}]|_)+"
-# Words this short are matched whole: with an ending allowed, they would match unrelated words.
-_SHORTEST_WITH_ENDING = 5
-_LONGEST_ENDING = 3
+# Only in scripts with spaces does a letter next to a term make it part of a longer word.
+_SPACED_MARKS = re.sub(f"[{_UNSPACED}]", "", _MARKS)
+_LETTER = rf"(?:[^\W{_UNSPACED}]|[{_SPACED_MARKS}])"
+_START = rf"(?<![^\W{_UNSPACED}])(?<![{_SPACED_MARKS}])"
+_END = rf"(?!{_LETTER})"
+# How long an ending may be, by the length of the word. A shorter word is matched whole: with an
+# ending allowed, it would match unrelated words.
+_LONGEST_ENDINGS = ((5, 3), (4, 2))
 
 
 @dataclass(frozen=True)
@@ -47,18 +51,27 @@ class TermList:
         # Longest first, so a variant is not hidden by a shorter one it starts with.
         variants = sorted(self._corrections, key=len, reverse=True)
         self._variants = _pattern(variants) if variants else None
+        self._spoken = [
+            (term, _pattern([" ".join(_words(term.source))]))
+            for term in self.terms
+            if _words(term.source)
+        ]
 
     def correct(self, text: str) -> str:
         """Replace each sounds-like variant with its term."""
         if self._variants is None:
             return text
-        return self._variants.sub(
-            lambda match: self._corrections[" ".join(_words(match.group()))], text
-        )
+
+        def term_for(match: re.Match[str]) -> str:
+            found = str(match.group())
+            # The pattern takes a few letters for the same that are not, such as i and ı.
+            return self._corrections.get(" ".join(_words(found)), found)
+
+        return self._variants.sub(term_for, text)
 
     def spoken_in(self, text: str) -> list[Term]:
-        words = _words(text)
-        return [term for term in self.terms if _position(_words(term.source), words) is not None]
+        folded = _fold(text)
+        return [term for term, pattern in self._spoken if pattern.search(folded)]
 
     def missing(self, source_text: str, translation: str, language: str) -> list[Term]:
         """The terms spoken in the Source whose listed spelling the translation lacks."""
@@ -74,55 +87,42 @@ class TermList:
             spelling = term.spellings.get(language, "").split()
             hint = term.pronunciations.get(language, "").split()
             if spelling and hint:
-                forms = _GAP.join(f"({_forms_of(word)})" for word in spelling)
-                text = re.sub(
-                    rf"(?<!{_LETTER}){forms}(?!{_LETTER})",
-                    partial(_read_as, spelling, hint),
-                    text,
-                    flags=re.IGNORECASE,
-                )
+                text = _forms(spelling).sub(partial(_read_as, spelling, hint), text)
         return text
+
+
+def _fold(text: str) -> str:
+    return unicodedata.normalize("NFC", text).casefold()
 
 
 def _words(text: str) -> list[str]:
     """Lower-case words, without punctuation."""
-    text = unicodedata.normalize("NFC", text).casefold()
-    return [word for word in re.split(_GAP, text) if word]
+    return [word for word in re.split(_GAP, _fold(text)) if word]
 
 
 def _pattern(phrases: Sequence[str]) -> re.Pattern[str]:
+    """Any of the phrases, word for word."""
     options = "|".join(_GAP.join(map(re.escape, phrase.split())) for phrase in phrases)
-    return re.compile(rf"(?<!{_LETTER})(?:{options})(?!{_LETTER})", re.IGNORECASE)
+    return re.compile(rf"{_START}(?:{options}){_END}", re.IGNORECASE)
 
 
-def _position(wanted: Sequence[str], words: Sequence[str]) -> int | None:
-    for start in range(len(words) - len(wanted) + 1):
-        if wanted and list(words[start : start + len(wanted)]) == list(wanted):
-            return start
-    return None
+def _forms(words: Sequence[str]) -> re.Pattern[str]:
+    """The words one after another, each perhaps with another grammatical ending."""
+    forms = _GAP.join(f"({_forms_of(word)})" for word in words)
+    return re.compile(rf"{_START}{forms}{_END}", re.IGNORECASE)
 
 
 def _is_spelled(spelling: str, text: str) -> bool:
-    if _NO_SPACES.search(spelling):
-        return spelling in text
-    wanted, words = _words(spelling), _words(text)
-    return any(
-        all(_is_form_of(*pair) for pair in zip(wanted, words[start:], strict=False))
-        for start in range(len(words) - len(wanted) + 1)
-    )
-
-
-def _is_form_of(base: str, word: str) -> bool:
-    """Whether the word is the base spelling, perhaps with another grammatical ending."""
-    return re.fullmatch(_forms_of(base), word) is not None
+    return _forms(_words(spelling)).search(_fold(text)) is not None
 
 
 def _forms_of(base: str) -> str:
     """A regex for the word and its grammatical forms."""
-    if len(base) < _SHORTEST_WITH_ENDING:
+    longest = next((ending for length, ending in _LONGEST_ENDINGS if len(base) >= length), 0)
+    if not longest or re.search(f"[{_UNSPACED}]", base):
         return re.escape(base)
     # An ending may replace the last letter (Махамудра, Махамудру) or follow it.
-    return f"{re.escape(base[:-1])}{_LETTER}{{0,{_LONGEST_ENDING}}}"
+    return f"{re.escape(base[:-1])}{_LETTER}{{0,{longest}}}"
 
 
 def _read_as(spelling: Sequence[str], hint: Sequence[str], match: re.Match[str]) -> str:

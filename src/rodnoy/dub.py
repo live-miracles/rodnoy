@@ -1,16 +1,19 @@
 """One Dub: translates what the Listener hears, speaks it and sends it."""
 
+import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from queue import SimpleQueue
-from threading import Thread
+from threading import Event, Thread
 
 from rodnoy.listener import Utterance
 from rodnoy.terms import TermList
 from rodnoy.timeline import Block, Speech, Timeline, is_too_late
-from rodnoy.translate import TranslationError, Translator
-from rodnoy.voice import Voice, VoiceError
+from rodnoy.translate import Translator
+from rodnoy.voice import Voice
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class Dub:
         self._terms = terms
         self._report = report
         self._utterances: SimpleQueue[Utterance | None] = SimpleQueue()
+        self._closed = Event()
         self._thread = Thread(target=self._run, name=f"dub {language}", daemon=True)
         self._thread.start()
 
@@ -71,18 +75,22 @@ class Dub:
             self._report(Spoken(block.started.phrase, block.started.text, block.delay))
 
     def close(self) -> None:
+        self._closed.set()
         self._utterances.put(None)
         self._thread.join()
 
     def _run(self) -> None:
-        while utterance := self._utterances.get():
+        while (utterance := self._utterances.get()) and not self._closed.is_set():
             if is_too_late(utterance.ended_at, time.monotonic()) and not self._utterances.empty():
                 self._report(Skipped(utterance.number, utterance.text, "too late"))
                 continue
             try:
                 self._dub(utterance)
-            except (TranslationError, VoiceError) as error:
-                self._report(Skipped(utterance.number, utterance.text, str(error)))
+            except Exception as error:
+                # Whatever went wrong with this phrase, the Dub must go on with the next.
+                _log.exception("Phrase %d could not be dubbed", utterance.number)
+                reason = str(error) or type(error).__name__
+                self._report(Skipped(utterance.number, utterance.text, reason))
 
     def _dub(self, utterance: Utterance) -> None:
         started = time.monotonic()

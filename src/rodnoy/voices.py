@@ -27,7 +27,11 @@ class VoiceStore:
         shown = ("key", "language", "region", "name", "quality", "gender", "licence", "size")
         return [
             {name: voice[name] for name in (*shown, "non_commercial")}
-            | {"sample": self._url(voice["sample"]), "installed": self.is_installed(key)}
+            | {
+                "sample": self._url(voice["sample"]),
+                "card": self._card(voice["model"]),
+                "installed": self.is_installed(key),
+            }
             for key, voice in self._voices.items()
         ]
 
@@ -54,6 +58,11 @@ class VoiceStore:
 
     def _model(self, key: str) -> Path:
         return self._folder / f"{key}.onnx"
+
+    def _card(self, model: str) -> str:
+        """The page that says where the Voice comes from, and more about its licence."""
+        folder = model.rpartition("/")[0]
+        return self._url(f"{folder}/MODEL_CARD").replace("/resolve/", "/blob/")
 
     def _url(self, path: str) -> str:
         return f"{self._base}/{quote(path)}"

@@ -409,3 +409,28 @@ def test_the_setup_gets_the_voices_of_the_dubs(app: App, tmp_path: Path) -> None
     app.download_missing_voices()
 
     wait_until(lambda: voice(app, "ru_RU-dmitri-medium")["installed"])
+
+
+def test_a_slash_after_the_ollama_address_does_no_harm(app: App) -> None:
+    app.save_settings({"ollama_url": "http://10.0.0.5:11434/"})
+
+    assert app.ollama()[0] == "http://10.0.0.5:11434"
+
+
+def test_a_broken_settings_file_is_set_aside(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    (tmp_path / "settings.json").write_text('{"srt_port": 90')
+
+    app = open_app(engine, site, tmp_path)
+
+    assert app.state()["settings"]["srt_port"] == 8890
+    assert (tmp_path / "settings.json.broken").read_text() == '{"srt_port": 90'
+
+
+def test_failing_speech_recognition_is_shown_until_it_works_again(app: App) -> None:
+    app.on_failure("Speech recognition failed: out of memory")
+    assert "out of memory" in app.state()["error"]
+
+    app.on_utterance(utterance(1))
+    assert app.state()["error"] == ""

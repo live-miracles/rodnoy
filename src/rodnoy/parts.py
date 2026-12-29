@@ -14,7 +14,7 @@ from rodnoy.setup import Part
 _PROJECT = Path(__file__).parents[2]
 _WHISPER = (
     "https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo/resolve/"
-    "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf"
+    f"{paths.WHISPER_REVISION}"
 )
 # The model comes last: with it, the folder is complete.
 _WHISPER_FILES = {
@@ -45,22 +45,26 @@ def all_parts() -> list[Part]:
             "Speech synthesis (Piper)",
             150_000_000,
             _PROJECT / "piper",
-            {"UV_PROJECT_ENVIRONMENT": str(paths.PIPER_FOLDER)},
+            {
+                "UV_PROJECT_ENVIRONMENT": str(paths.PIPER_FOLDER),
+                # Its own, because the progress of each download is read from its cache.
+                "UV_CACHE_DIR": str(paths.HOME / "cache-piper"),
+            },
             (),
         ),
         _zip(
             "ffmpeg",
             119_467_219,
-            "https://github.com/GyanD/codexffmpeg/releases/download/9.1/"
-            "ffmpeg-9.1-essentials_build.zip",
+            f"https://github.com/GyanD/codexffmpeg/releases/download/{paths.FFMPEG_VERSION}/"
+            f"ffmpeg-{paths.FFMPEG_VERSION}-essentials_build.zip",
             "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
             paths.FFMPEG_FOLDER,
         ),
         _zip(
             "MediaMTX",
             29_579_880,
-            "https://github.com/bluenviron/mediamtx/releases/download/v1.23.0/"
-            "mediamtx_v1.23.0_windows_amd64.zip",
+            "https://github.com/bluenviron/mediamtx/releases/download/"
+            f"v{paths.MEDIAMTX_VERSION}/mediamtx_v{paths.MEDIAMTX_VERSION}_windows_amd64.zip",
             "4bd2a2d5347c9644faa1479aacfb6bd7d376870f4b27a60de829ac8d3c5a1534",
             paths.MEDIAMTX_FOLDER,
         ),
@@ -89,6 +93,7 @@ def _packages(
     # --inexact leaves alone what is installed besides, such as the development tools.
     command = [uv, "sync", "--frozen", "--inexact", "--project", project, *options]
     variables = {**os.environ, **environment}
+    cache = Path(variables.get("UV_CACHE_DIR", paths.HOME / "cache"))
 
     def is_ready() -> bool:
         # On a PC set up by copying another one's folder, they are still in uv's cache, and are
@@ -102,7 +107,9 @@ def _packages(
         with (paths.HOME / f"uv-{project.name}.log").open("w+b") as log:
             process = processes.start(command, stderr=log, env=variables)
             finished = Event()
-            Thread(target=_watch_cache, args=(finished, size, on_progress), daemon=True).start()
+            Thread(
+                target=_watch_cache, args=(finished, cache, size, on_progress), daemon=True
+            ).start()
             failed = process.wait() != 0
             finished.set()
             if failed:
@@ -113,9 +120,10 @@ def _packages(
     return Part(name, size, is_ready, install)
 
 
-def _watch_cache(finished: Event, size: int, on_progress: Callable[[int], None]) -> None:
+def _watch_cache(
+    finished: Event, cache: Path, size: int, on_progress: Callable[[int], None]
+) -> None:
     """uv reports no progress to a program, so follow how its cache grows on the disk."""
-    cache = Path(os.environ.get("UV_CACHE_DIR", paths.HOME / "cache"))
     start = _size_of(cache)
     while not finished.wait(1):
         on_progress(min(_size_of(cache) - start, size))

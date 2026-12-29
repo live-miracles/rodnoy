@@ -18,6 +18,7 @@ class FakeOllama:
     def __init__(self) -> None:
         self.replies: list[str] = []
         self.status = 200
+        self.breaks_after: int | None = None
         self.requests: list[dict[str, Any]] = []
         fake = self
 
@@ -27,9 +28,11 @@ class FakeOllama:
                 fake.requests.append(json.loads(self.rfile.read(size)))
                 content = fake.replies.pop(0) if fake.replies else ""
                 body = json.dumps({"message": {"role": "assistant", "content": content}}).encode()
+                failed = fake.breaks_after is not None and len(fake.requests) > fake.breaks_after
                 self.send_response(fake.status)
+                self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(body[: len(body) // 2] if failed else body)
 
             @override
             def log_message(self, format: str, *args: object) -> None:
@@ -131,3 +134,20 @@ def test_an_empty_translation_is_an_error(ollama: FakeOllama) -> None:
 
     with pytest.raises(TranslationError):
         Translator(ollama.url, "m", "en", "ru").translate("Hello.", TERMS)
+
+
+def test_a_reply_that_breaks_off_is_an_error(ollama: FakeOllama) -> None:
+    ollama.replies = ["Привет."]
+    ollama.breaks_after = 0
+
+    with pytest.raises(TranslationError):
+        Translator(ollama.url, "m", "en", "ru").translate("Hello.", TERMS)
+
+
+def test_a_second_try_that_fails_keeps_the_first_translation(ollama: FakeOllama) -> None:
+    ollama.replies = ["Ваша практика.", "Ваша садхана."]
+    ollama.breaks_after = 1
+
+    text = Translator(ollama.url, "m", "en", "ru").translate("Your sadhana.", TERMS)
+
+    assert text == "Ваша практика."

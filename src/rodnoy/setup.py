@@ -1,5 +1,6 @@
 """Gets the large parts rodnoy needs, once, and shows how far that is (ADR 0002)."""
 
+import http.client
 import json
 import logging
 import urllib.request
@@ -118,7 +119,7 @@ class Setup:
         try:
             for received, total in _pull(*self._ollama_settings()):
                 self._ollama.update(received=received, total=total)
-        except (OSError, ValueError) as failure:
+        except (OSError, ValueError, http.client.HTTPException) as failure:
             _log.exception("Could not get the translation model")
             error = str(failure)
         with self._lock:

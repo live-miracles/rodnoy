@@ -49,6 +49,7 @@ class Sender:
         self._on_block = on_block
         self._command = _command(ffmpeg, url, language, self._text_file.name, sample_rate)
         self._closed = Event()
+        self._process: subprocess.Popen[bytes] | None = None
         self.connected = False
         folder.mkdir(parents=True, exist_ok=True)
         self._show("")
@@ -57,11 +58,16 @@ class Sender:
 
     def close(self) -> None:
         self._closed.set()
+        if self._process:
+            # First, or the thread could wait for ever to hand sound to an ffmpeg that hangs.
+            self._process.kill()
         self._thread.join()
 
     def _run(self) -> None:
         while not self._closed.is_set():
-            process = processes.start(self._command, stdin=subprocess.PIPE, cwd=self._folder)
+            self._process = process = processes.start(
+                self._command, stdin=subprocess.PIPE, cwd=self._folder
+            )
             try:
                 self._send_to(process)
             except OSError:

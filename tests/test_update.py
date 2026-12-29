@@ -151,13 +151,13 @@ def test_an_update_is_never_installed_while_a_dub_runs(
     update = downloaded(github, pc, tmp_path)
     pc.dubs_run = True
 
-    assert not update.state()["may_install"]
+    assert not update.state()["allowed"]
     with pytest.raises(ValueError, match="Stop every Dub"):
         update.install()
     assert pc.installed == []
 
     pc.dubs_run = False
-    assert update.state()["may_install"]
+    assert update.state()["allowed"]
 
 
 def test_a_tampered_installer_is_refused(github: FakeGitHub, pc: Pc, tmp_path: Path) -> None:
@@ -171,3 +171,15 @@ def test_a_tampered_installer_is_refused(github: FakeGitHub, pc: Pc, tmp_path: P
     assert update.state()["status"] == "available"
     with pytest.raises(ValueError):
         update.install()
+
+
+def test_an_update_is_never_downloaded_while_a_dub_runs(
+    github: FakeGitHub, pc: Pc, tmp_path: Path
+) -> None:
+    update = updater(github, pc, tmp_path)
+    update.check()
+    pc.dubs_run = True
+
+    with pytest.raises(ValueError, match="Stop every Dub"):
+        update.download()
+    assert github.downloads == 0
