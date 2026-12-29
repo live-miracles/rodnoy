@@ -1,68 +1,55 @@
 """Entry point: a console program for now. The app window comes later."""
 
-import time
-from queue import SimpleQueue
+from threading import Event
 
 from rodnoy import __version__, paths
-from rodnoy.language_guard import LanguageGuard
-from rodnoy.listener import Listener, Utterance
-from rodnoy.mediamtx import SOURCE_PATH, MediaMtx, local_address
-from rodnoy.recognise import Recogniser
+from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
+from rodnoy.engine import Engine
+from rodnoy.mediamtx import SOURCE_PATH, local_address
 from rodnoy.settings import load_settings
-from rodnoy.source import SourceReader
-from rodnoy.terms import TermList
 from rodnoy.terms_file import load_terms
-from rodnoy.translate import TranslationError, Translator
 
 TARGET_LANGUAGE = "ru"
+VOICE = "ru_RU-dmitri-medium"
 
 
 def main() -> None:
     settings = load_settings(paths.SETTINGS)
     terms = load_terms(paths.TERMS)
     print(f"rodnoy {__version__}: loading the models…", flush=True)
-    translator = Translator(
-        settings.ollama_url, settings.ollama_model, settings.source_language, TARGET_LANGUAGE
-    )
-    translator.load()
-    recogniser = Recogniser(paths.WHISPER)
-    mediamtx = MediaMtx(paths.MEDIAMTX, paths.HOME, settings.srt_port)
-    utterances: SimpleQueue[Utterance] = SimpleQueue()
-    listener = Listener(
-        SourceReader(paths.FFMPEG, mediamtx.url("read", SOURCE_PATH)),
-        recogniser,
-        LanguageGuard(settings.source_language, settings.translate_others),
-        lambda: terms,
-        utterances.put,
-    )
-    print(
-        "Send the Source to "
-        f"srt://{local_address()}:{settings.srt_port}?streamid=publish:{SOURCE_PATH}",
-        flush=True,
-    )
+    stopped = Event()
+    engine = Engine(lambda: terms, lambda _: None, _print_event)
     try:
-        while True:
-            _translate(utterances.get(), translator, terms)
+        engine.start(TARGET_LANGUAGE, VOICE, settings)
+        server = f"srt://{local_address()}:{settings.srt_port}?streamid="
+        print(
+            f"Send the Source to {server}publish:{SOURCE_PATH}\n"
+            f"Read the Dub from {server}read:{TARGET_LANGUAGE}",
+            flush=True,
+        )
+        # With a timeout, because Ctrl+C does not interrupt an endless wait on Windows.
+        while not stopped.wait(1):
+            pass
     except KeyboardInterrupt:
         pass
     finally:
-        listener.close()
-        mediamtx.close()
+        engine.close()
 
 
-def _translate(utterance: Utterance, translator: Translator, terms: TermList) -> None:
-    started = time.monotonic()
-    try:
-        translation = translator.translate(utterance.text, terms, utterance.language)
-    except TranslationError as error:
-        translation = f"[{error}]"
-    now = time.monotonic()
-    print(
-        f"\n{utterance.text}\n{translation}\n"
-        f"  pause {utterance.cut_seconds:.2f} s, Whisper {utterance.recognise_seconds:.2f} s, "
-        f"translation {now - started:.2f} s, total {now - utterance.ended_at:.2f} s",
-        flush=True,
-    )
+def _print_event(language: str, event: DubEvent) -> None:
+    match event:
+        case Translated(utterance, translation, translate_seconds, speak_seconds):
+            line = (
+                f"\n{utterance.text}\n{translation}\n"
+                f"  pause {utterance.cut_seconds:.2f} s, "
+                f"Whisper {utterance.recognise_seconds:.2f} s, "
+                f"translation {translate_seconds:.2f} s, Voice {speak_seconds:.2f} s"
+            )
+        case Spoken(_, translation, delay):
+            line = f"  {language} spoken {delay:.2f} s behind: {translation}"
+        case Skipped(_, text, reason):
+            line = f"  {language} skipped, {reason}: {text}"
+    print(line, flush=True)
 
 
 if __name__ == "__main__":
