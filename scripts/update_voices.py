@@ -129,7 +129,9 @@ def main() -> None:
         listings = pool.map(lambda language: list_files(revision, language), languages)
         files = {file["path"]: file for listing in listings for file in listing}
         voices = pool.map(lambda voice: describe(voice, files, ffmpeg, base), wanted)
-        kept = sorted((voice for voice in voices if voice), key=lambda voice: voice["key"])
+        kept = sorted(
+            (voice for voice in voices if voice is not None), key=lambda voice: voice["key"]
+        )
     write_json(OUTPUT, {"base": base, "voices": kept})
     print(f"{len(kept)} Voices")
 
