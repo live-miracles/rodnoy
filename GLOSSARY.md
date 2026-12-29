@@ -1,0 +1,29 @@
+# Rodnoy
+
+Rodnoy dubs a live programme into other languages with AI models that run on the user's own computer: it listens to the Source, translates what is said, and speaks the translation, one Dub per Target language.
+
+## Language
+
+**Source**:
+The incoming live feed whose speech rodnoy translates.
+_Avoid_: Input, original, English feed
+
+**Source language**:
+The language the Source is expected to be spoken in; speech, music or chanting in anything else is not translated by default.
+_Avoid_: Input language, original language
+
+**Target language**:
+A language that rodnoy translates the Source into.
+_Avoid_: Output language, channel
+
+**Dub**:
+What rodnoy sends for one Target language: the translated voice, with the translated text shown as a picture.
+_Avoid_: Programme, output, stream, track
+
+**Term list**:
+A list of words and names, kept by each user of rodnoy, that must not be translated, each with one fixed spelling per Target language.
+_Avoid_: Glossary, dictionary, vocabulary
+
+**Operator**:
+The person who runs rodnoy: starts and stops Dubs, watches them and edits the Term list.
+_Avoid_: Admin, user, producer
