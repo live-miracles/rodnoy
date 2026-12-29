@@ -7,10 +7,12 @@ from typing import Any
 import pytest
 
 from rodnoy.app import App
+from rodnoy.download import DownloadError
 from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
 from rodnoy.listener import Utterance
 from rodnoy.settings import Settings
 from rodnoy.terms import Term
+from rodnoy.voices import VoiceStore
 
 
 class FakeEngine:
@@ -50,9 +52,63 @@ def engine() -> FakeEngine:
     return FakeEngine()
 
 
+CATALOGUE = {
+    "base": "https://voices.example",
+    "voices": [
+        {
+            "key": key,
+            "language": key[:2],
+            "region": "",
+            "name": key[6:],
+            "quality": "medium",
+            "gender": "male",
+            "licence": "CC0",
+            "non_commercial": False,
+            "model": f"{key}.onnx",
+            "size": 1000,
+            "model_sha256": "m",
+            "settings_sha256": "s",
+            "sample": f"{key}.mp3",
+        }
+        for key in ("ru_RU-dmitri-medium", "ru_RU-denis-medium", "de_DE-karlsson-low")
+    ],
+}
+
+
+class FakeSite:
+    """Stands in for the site the Voices come from."""
+
+    def __init__(self) -> None:
+        self.fails = False
+        self.may_finish = Event()
+        self.may_finish.set()
+
+    def download(
+        self, url: str, sha256: str, target: Path, on_progress: Callable[[int], None]
+    ) -> None:
+        on_progress(400)
+        if url.endswith(".onnx"):
+            self.may_finish.wait(5)
+        if self.fails:
+            raise DownloadError("the download broke off")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(url)
+
+
 @pytest.fixture
-def app(engine: FakeEngine, tmp_path: Path) -> App:
-    return App(engine, tmp_path)
+def site() -> FakeSite:
+    return FakeSite()
+
+
+@pytest.fixture
+def app(engine: FakeEngine, site: FakeSite, tmp_path: Path) -> App:
+    return open_app(engine, site, tmp_path)
+
+
+def open_app(engine: FakeEngine, site: FakeSite, folder: Path) -> App:
+    (folder / "voices").mkdir(exist_ok=True)
+    (folder / "voices" / "ru_RU-dmitri-medium.onnx").touch()
+    return App(engine, folder, VoiceStore(folder / "voices", CATALOGUE, site.download))
 
 
 def dub(app: App, language: str = "ru") -> dict[str, Any]:
@@ -149,10 +205,12 @@ def test_only_the_latest_phrases_are_kept(app: App) -> None:
     assert phrases[-1]["number"] == 500
 
 
-def test_settings_are_kept_between_runs(engine: FakeEngine, tmp_path: Path) -> None:
-    App(engine, tmp_path).save_settings({"ollama_url": "http://10.0.0.5:11434", "srt_port": 9000})
+def test_settings_are_kept_between_runs(engine: FakeEngine, site: FakeSite, tmp_path: Path) -> None:
+    open_app(engine, site, tmp_path).save_settings(
+        {"ollama_url": "http://10.0.0.5:11434", "srt_port": 9000}
+    )
 
-    settings = App(engine, tmp_path).state()["settings"]
+    settings = open_app(engine, site, tmp_path).state()["settings"]
     assert settings["ollama_url"] == "http://10.0.0.5:11434"
     assert settings["srt_port"] == 9000
     assert settings["translate_others"] is False
@@ -213,14 +271,14 @@ SADHANA = {
 
 
 def test_an_edited_term_list_applies_at_once_and_is_kept(
-    engine: FakeEngine, tmp_path: Path
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
 ) -> None:
-    app = App(engine, tmp_path)
+    app = open_app(engine, site, tmp_path)
     app.save_terms([SADHANA])
 
     expected = Term(source="sadhana", variants=("sadna",), spellings={"ru": "садхана"})
     assert app.terms.terms == (expected,)
-    assert App(engine, tmp_path).terms.terms == (expected,)
+    assert open_app(engine, site, tmp_path).terms.terms == (expected,)
 
 
 def test_the_same_term_twice_is_refused(app: App) -> None:
@@ -251,3 +309,73 @@ def test_an_imported_list_adds_to_the_terms_and_replaces_the_same_ones(app: App)
 
     assert [term["source"] for term in app.term_list()] == ["Sadhana", "Aum", "Mudra"]
     assert app.terms.terms[0].spellings == {"ru": "садхана новая"}
+
+
+def voice(app: App, key: str) -> dict[str, Any]:
+    return next(voice for voice in app.voices() if voice["key"] == key)
+
+
+def test_a_voice_is_downloaded_with_its_progress(app: App, site: FakeSite) -> None:
+    site.may_finish.clear()
+    app.download_voice("ru_RU-denis-medium")
+    wait_until(lambda: app.state()["downloads"]["ru_RU-denis-medium"]["received"] == 400)
+    assert not voice(app, "ru_RU-denis-medium")["installed"]
+
+    site.may_finish.set()
+    wait_until(lambda: app.state()["downloads"] == {})
+
+    assert voice(app, "ru_RU-denis-medium")["installed"]
+
+
+def test_a_failed_download_says_why_and_can_be_tried_again(app: App, site: FakeSite) -> None:
+    site.fails = True
+    app.download_voice("ru_RU-denis-medium")
+    wait_until(lambda: bool(app.state()["downloads"]["ru_RU-denis-medium"]["error"]))
+
+    site.fails = False
+    app.download_voice("ru_RU-denis-medium")
+
+    wait_until(lambda: voice(app, "ru_RU-denis-medium")["installed"])
+
+
+def test_the_chosen_voice_speaks_from_the_next_start(app: App, engine: FakeEngine) -> None:
+    app.download_voice("ru_RU-denis-medium")
+    wait_until(lambda: voice(app, "ru_RU-denis-medium")["installed"])
+
+    app.choose_voice("ru", "ru_RU-denis-medium")
+    start(app)
+
+    assert engine.started[0][1] == "ru_RU-denis-medium"
+
+
+def test_a_voice_cannot_change_while_its_dub_runs(app: App) -> None:
+    start(app)
+
+    with pytest.raises(ValueError, match="Stop"):
+        app.choose_voice("ru", "ru_RU-dmitri-medium")
+
+
+@pytest.mark.parametrize("key", ["ru_RU-denis-medium", "de_DE-karlsson-low", "nobody"])
+def test_a_voice_not_downloaded_or_of_another_language_is_refused(app: App, key: str) -> None:
+    with pytest.raises(ValueError):
+        app.choose_voice("ru", key)
+
+
+def test_the_first_voice_of_a_language_is_chosen_for_its_dub(app: App) -> None:
+    app.add_dub("de")
+
+    app.download_voice("de_DE-karlsson-low")
+    wait_until(lambda: voice(app, "de_DE-karlsson-low")["installed"])
+
+    wait_until(lambda: dub(app, "de")["voice"] == "de_DE-karlsson-low")
+
+
+def test_a_dub_whose_voice_is_not_downloaded_says_so(
+    app: App, engine: FakeEngine, tmp_path: Path
+) -> None:
+    (tmp_path / "voices" / "ru_RU-dmitri-medium.onnx").unlink()
+
+    app.start("ru")
+
+    assert "Voice" in dub(app)["error"]
+    assert engine.started == []

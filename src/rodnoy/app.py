@@ -8,6 +8,7 @@ from threading import Lock, Thread
 from typing import Any, Protocol
 from urllib.parse import urlsplit
 
+from rodnoy.download import DownloadError
 from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
 from rodnoy.languages import LANGUAGES, language_name
 from rodnoy.listener import Utterance
@@ -16,6 +17,7 @@ from rodnoy.settings import Settings, load_settings, save_settings
 from rodnoy.terms import Term, TermList, is_new_variant
 from rodnoy.terms_csv import read_csv, write_csv
 from rodnoy.terms_file import from_term, load_terms, save_terms, to_term
+from rodnoy.voices import VoiceStore
 
 _KEPT_PHRASES = 200
 
@@ -41,8 +43,9 @@ class _DubState:
 class App:
     """Its methods may be called from any thread. A refused action raises ValueError."""
 
-    def __init__(self, engine: DubEngine, folder: Path) -> None:
+    def __init__(self, engine: DubEngine, folder: Path, voices: VoiceStore) -> None:
         self._engine = engine
+        self._voices = voices
         self._settings_file = folder / "settings.json"
         self._terms_file = folder / "terms.json"
         self._lock = Lock()
@@ -51,6 +54,7 @@ class App:
         self.terms = load_terms(self._terms_file)
         self._dubs = {language: _DubState() for language in self._settings.dubs}
         self._phrases: dict[int, dict[str, Any]] = {}
+        self._downloads: dict[str, dict[str, Any]] = {}
         self._error = ""
         self._open_port()
 
@@ -79,6 +83,7 @@ class App:
                     {**phrase, "dubs": {key: dict(dub) for key, dub in phrase["dubs"].items()}}
                     for phrase in self._phrases.values()
                 ],
+                "downloads": {key: dict(progress) for key, progress in self._downloads.items()},
                 "settings": asdict(self._settings),
                 "languages": LANGUAGES,
             }
@@ -91,6 +96,9 @@ class App:
             voice = self._settings.dubs[language]
             if not voice:
                 dub.error = "Choose a Voice first"
+                return
+            if not self._voices.is_installed(voice):
+                dub.error = "Download its Voice first, under Languages"
                 return
             settings = self._settings
             dub.status, dub.error, dub.delay = "starting", "", None
@@ -121,6 +129,42 @@ class App:
             dubs = {key: voice for key, voice in self._settings.dubs.items() if key != language}
             self._save(replace(self._settings, dubs=dubs))
             del self._dubs[language]
+
+    def voices(self) -> list[dict[str, Any]]:
+        return self._voices.all()
+
+    def choose_voice(self, language: str, key: str) -> None:
+        with self._lock:
+            if self._dubs[language].status != "stopped":
+                raise ValueError("Stop the Dub before changing its Voice")
+            if self._voices.language_of(key) != language or not self._voices.is_installed(key):
+                raise ValueError("Download this Voice first")
+            self._set_voice(language, key)
+
+    def download_voice(self, key: str) -> None:
+        with self._lock:
+            running = self._downloads.get(key)
+            if running is not None and not running["error"]:
+                return
+            progress = {"received": 0, "total": self._voices.size_of(key), "error": ""}
+            self._downloads[key] = progress
+        Thread(target=self._download_voice, args=(key, progress), daemon=True).start()
+
+    def _download_voice(self, key: str, progress: dict[str, Any]) -> None:
+        try:
+            self._voices.download(key, lambda received: progress.update(received=received))
+        except (DownloadError, OSError) as error:
+            progress["error"] = str(error)
+            return
+        with self._lock:
+            del self._downloads[key]
+            language = self._voices.language_of(key)
+            if language is not None and self._settings.dubs.get(language) == "":
+                self._set_voice(language, key)
+
+    def _set_voice(self, language: str, key: str) -> None:
+        self._save(replace(self._settings, dubs={**self._settings.dubs, language: key}))
+        self._dubs[language].error = ""
 
     def save_settings(self, changes: Mapping[str, object]) -> None:
         with self._lock:

@@ -1,0 +1,62 @@
+"""The Voices rodnoy offers, and the ones already downloaded."""
+
+import json
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any, Protocol
+from urllib.parse import quote
+
+
+class Download(Protocol):
+    def __call__(
+        self, url: str, sha256: str, target: Path, on_progress: Callable[[int], None], /
+    ) -> None: ...
+
+
+class VoiceStore:
+    def __init__(self, folder: Path, catalogue: Mapping[str, Any], download: Download) -> None:
+        self._folder = folder
+        self._base = str(catalogue["base"])
+        self._voices: dict[str, dict[str, Any]] = {
+            voice["key"]: voice for voice in catalogue["voices"]
+        }
+        self._download = download
+
+    def all(self) -> list[dict[str, Any]]:
+        """Every Voice, for the Languages screen."""
+        shown = ("key", "language", "region", "name", "quality", "gender", "licence", "size")
+        return [
+            {name: voice[name] for name in (*shown, "non_commercial")}
+            | {"sample": self._url(voice["sample"]), "installed": self.is_installed(key)}
+            for key, voice in self._voices.items()
+        ]
+
+    def is_installed(self, key: str) -> bool:
+        return self._model(key).exists()
+
+    def language_of(self, key: str) -> str | None:
+        return str(self._voices[key]["language"]) if key in self._voices else None
+
+    def size_of(self, key: str) -> int:
+        return int(self._voices[key]["size"])
+
+    def download(self, key: str, on_progress: Callable[[int], None]) -> None:
+        voice = self._voices[key]
+        model = self._model(key)
+        url = self._url(voice["model"])
+        settings = model.with_name(model.name + ".json")
+        # The settings first, so a Voice with a model is complete.
+        self._download(f"{url}.json", voice["settings_sha256"], settings, lambda _: None)
+        self._download(url, voice["model_sha256"], model, on_progress)
+
+    def _model(self, key: str) -> Path:
+        return self._folder / f"{key}.onnx"
+
+    def _url(self, path: str) -> str:
+        return f"{self._base}/{quote(path)}"
+
+
+def load_catalogue() -> dict[str, Any]:
+    text = Path(__file__).with_name("voices.json").read_text(encoding="utf-8")
+    catalogue: dict[str, Any] = json.loads(text)
+    return catalogue

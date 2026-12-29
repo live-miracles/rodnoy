@@ -10,7 +10,9 @@ import webview
 
 from rodnoy import __version__, paths
 from rodnoy.app import App
+from rodnoy.download import download
 from rodnoy.engine import Engine
+from rodnoy.voices import VoiceStore, load_catalogue
 
 _PAGE = Path(__file__).parent / "web" / "index.html"
 _CLOSE_SECONDS = 10
@@ -27,6 +29,9 @@ class PageApi:
         self.add_dub = app.add_dub
         self.remove_dub = app.remove_dub
         self.save_settings = app.save_settings
+        self.voices = app.voices
+        self.choose_voice = app.choose_voice
+        self.download_voice = app.download_voice
         self.term_list = app.term_list
         self.save_terms = app.save_terms
         self.add_variant = app.add_variant
@@ -63,7 +68,7 @@ def main() -> None:
         lambda utterance: app.on_utterance(utterance),
         lambda language, event: app.on_dub(language, event),
     )
-    app = App(engine, paths.HOME)
+    app = App(engine, paths.HOME, VoiceStore(paths.VOICES, load_catalogue(), download))
     webview.create_window(
         f"rodnoy {__version__}",
         str(_PAGE),

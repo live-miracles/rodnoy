@@ -181,6 +181,23 @@ label.inline {
   gap: 8px;
   margin-left: auto;
 }
+label.inline.start {
+  margin-left: 0;
+}
+.warning {
+  color: var(--wait);
+}
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+progress {
+  width: 140px;
+  accent-color: var(--accent);
+}
+.dub select {
+  width: 100%;
+}
 table {
   width: 100%;
   border-collapse: collapse;
@@ -197,6 +214,10 @@ th small {
 }
 td {
   padding: 3px;
+}
+#voice-rows td {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
 }
 td input {
   width: 100%;

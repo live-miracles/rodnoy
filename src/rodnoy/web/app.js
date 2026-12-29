@@ -1,4 +1,5 @@
 import { byId, call, draw, element, languageOptions, showMessage } from "./dom.js";
+import { drawVoices, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 
 const REFRESH_MS = 300;
@@ -39,12 +40,42 @@ function dubCard(dub) {
     dub.delay !== null && !stopped
       ? element("p", { className: "delay" }, `${dub.delay.toFixed(1)} s behind`)
       : null,
-    element("p", { className: "hint" }, dub.voice || "No Voice chosen"),
+    voiceChoice(dub, stopped),
     element("p", { className: "address" }, dub.address),
     stopped
       ? element("button", { textContent: "Remove", onclick: () => call("remove_dub", dub.language) })
       : null,
   );
+}
+
+function voiceChoice(dub, stopped) {
+  const voices = installedVoices(dub.language);
+  const more = element("option", { value: "more" }, "Download another Voice…");
+  const none = dub.voice ? null : element("option", { value: "" }, "No Voice chosen");
+  const select = element(
+    "select",
+    {
+      ariaLabel: "Voice",
+      disabled: !stopped,
+      onchange: async (event) => {
+        const choice = event.target.value;
+        event.target.value = dub.voice;
+        if (choice !== "more") return call("choose_voice", dub.language, choice);
+        showLanguage(dub.language);
+        document.querySelector('[data-screen="languages"]').click();
+      },
+    },
+    none,
+    ...voices.map((voice) => element("option", { value: voice.key }, voiceTitle(voice))),
+    more,
+  );
+  select.value = dub.voice;
+  // The chosen Voice may not be downloaded on this PC.
+  if (select.selectedIndex < 0) {
+    select.prepend(element("option", { value: dub.voice }, `${dub.voice}, not downloaded`));
+    select.value = dub.voice;
+  }
+  return select;
 }
 
 function phraseRow(phrase, languages) {
@@ -130,7 +161,9 @@ async function refresh() {
     const anyRunning = state.dubs.some((dub) => dub.status !== "stopped");
     if (state.error !== shownError) showMessage((shownError = state.error));
     drawSource(state.source, anyRunning);
-    draw("dub-list", state.dubs, (dubs) => dubs.map(dubCard));
+    await drawVoices(state);
+    const installed = state.dubs.map((dub) => installedVoices(dub.language).length);
+    draw("dub-list", [state.dubs, installed], ([dubs]) => dubs.map(dubCard));
     const taken = state.dubs.map((dub) => dub.language);
     draw("add-dub", taken, () => [
       element("option", { value: "" }, "Add a Dub…"),
@@ -144,6 +177,11 @@ async function refresh() {
   }
 }
 
+async function open() {
+  await loadVoices();
+  refresh();
+}
+
 watchSelection();
-if (window.pywebview?.api) refresh();
-else addEventListener("pywebviewready", refresh, { once: true });
+if (window.pywebview?.api) open();
+else addEventListener("pywebviewready", open, { once: true });

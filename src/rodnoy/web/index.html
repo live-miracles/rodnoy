@@ -9,6 +9,7 @@
     <header>
       <nav>
         <button data-screen="dubs" class="current">Dubs</button>
+        <button data-screen="languages">Languages</button>
         <button data-screen="terms">Term list</button>
         <button data-screen="settings">Settings</button>
       </nav>
@@ -27,6 +28,25 @@
         <select id="variant-term" aria-label="Term"></select>
         <button type="submit" class="main">Add as variant</button>
       </form>
+    </main>
+
+    <main id="languages" class="screen" hidden>
+      <div class="row">
+        <label class="inline start">Voices for <select id="voice-language"></select></label>
+        <audio id="sample"></audio>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Voice</th>
+            <th>Quality</th>
+            <th>Size</th>
+            <th>Licence</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="voice-rows"></tbody>
+      </table>
     </main>
 
     <main id="terms" class="screen" hidden>
