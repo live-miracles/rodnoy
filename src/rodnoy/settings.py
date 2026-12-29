@@ -5,6 +5,8 @@ from pathlib import Path
 
 from rodnoy.storage import read_json, write_json
 
+THEMES = ("dark", "light")
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -14,6 +16,8 @@ class Settings:
     srt_port: int = 8890
     # Also translate speech in other languages than the Source language.
     translate_others: bool = False
+    # How the window looks, one of THEMES.
+    theme: str = "dark"
     # The Voice of each Dub, by Target language; empty while none is chosen.
     dubs: dict[str, str] = field(default_factory=lambda: {"ru": "ru_RU-dmitri-medium"})
 

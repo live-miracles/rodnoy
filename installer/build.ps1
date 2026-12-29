@@ -11,7 +11,7 @@ $version = [regex]::Match(
 
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $compiler /nologo /target:winexe /optimize /codepage:65001 `
-    "/out:$build\rodnoy.exe" "/win32icon:$PSScriptRoot\rodnoy.ico" "$PSScriptRoot\launcher.cs"
+    "/out:$build\rodnoy.exe" "/win32icon:$root\src\rodnoy\rodnoy.ico" "$PSScriptRoot\launcher.cs"
 if ($LASTEXITCODE) { throw "The launcher did not compile" }
 
 Copy-Item (Get-Command uv).Source "$build\uv.exe" -Force

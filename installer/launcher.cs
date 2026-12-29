@@ -84,6 +84,7 @@ static class Launcher
         var form = new Form
         {
             Text = "rodnoy",
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath),
             ClientSize = new Size(360, 90),
             StartPosition = FormStartPosition.CenterScreen,
             FormBorderStyle = FormBorderStyle.FixedDialog,

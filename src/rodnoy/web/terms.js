@@ -48,6 +48,7 @@ function termRow(term) {
     );
   const remove = element("button", {
     textContent: "Remove",
+    className: "quiet danger",
     onclick: () => {
       terms = terms.filter((other) => other !== term);
       drawRows();
@@ -63,7 +64,7 @@ function termRow(term) {
     input("Pronunciation hint", term.pronunciations[language] ?? "", (text) => {
       term.pronunciations[language] = text;
     }),
-    element("td", {}, remove),
+    element("td", { className: "actions" }, remove),
   );
 }
 

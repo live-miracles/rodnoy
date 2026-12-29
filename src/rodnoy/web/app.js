@@ -34,17 +34,26 @@ function dubCard(dub) {
   });
   return element(
     "article",
-    { className: "dub" },
+    { className: "dub card" },
     element("div", { className: "row" }, element("h2", {}, dub.name), button),
-    element("p", {}, element("span", { className: `light ${light}` }), ` ${text}`),
+    element("p", { className: `status ${light}` }, element("span", { className: "light" }), text),
     dub.error ? element("p", { className: "error" }, dub.error) : null,
     dub.delay !== null && !stopped
-      ? element("p", { className: "delay" }, `${dub.delay.toFixed(1)} s behind`)
+      ? element(
+          "p",
+          { className: "delay" },
+          element("strong", {}, `${dub.delay.toFixed(1)} s`),
+          "behind",
+        )
       : null,
     voiceChoice(dub, stopped),
     element("p", { className: "address" }, dub.address),
     stopped
-      ? element("button", { textContent: "Remove", onclick: () => call("remove_dub", dub.language) })
+      ? element("button", {
+          textContent: "Remove",
+          className: "quiet danger",
+          onclick: () => call("remove_dub", dub.language),
+        })
       : null,
   );
 }
@@ -107,9 +116,15 @@ function drawTranscript(state) {
   const drawn = draw("transcript", state.phrases, (phrases) =>
     phrases.length
       ? phrases.map((phrase) => phraseRow(phrase, state.languages))
-      : [element("p", { className: "hint" }, "What the speaker says and its translations appear here.")],
+      : [element("p", { className: "empty" }, "What the speaker says and its translations appear here.")],
   );
   if (drawn && atEnd) box.scrollTop = box.scrollHeight;
+}
+
+function drawTheme(theme) {
+  if (document.documentElement.dataset.theme === theme) return;
+  document.documentElement.dataset.theme = theme;
+  byId("theme").value = theme;
 }
 
 function drawSettings(state, anyRunning) {
@@ -140,6 +155,8 @@ byId("settings-form").onsubmit = async (event) => {
   });
   if (done) settingsFilled = false;
 };
+
+byId("theme").onchange = (event) => call("choose_theme", event.target.value);
 
 byId("add-dub").onchange = async (event) => {
   await call("add_dub", event.target.value);
@@ -185,6 +202,7 @@ async function refresh() {
   try {
     const state = await window.pywebview.api.state();
     const anyRunning = state.dubs.some((dub) => dub.status !== "stopped");
+    drawTheme(state.settings.theme);
     if (state.error !== shownError) showMessage((shownError = state.error));
     drawSource(state.source, anyRunning);
     await drawVoices(state);

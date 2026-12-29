@@ -21,6 +21,7 @@ from rodnoy.update import LATEST_RELEASE, Updater
 from rodnoy.voices import VoiceStore, load_catalogue
 
 _PAGE = Path(__file__).parent / "web" / "index.html"
+_ICON = Path(__file__).parent / "rodnoy.ico"
 _CLOSE_SECONDS = 10
 _CSV_FILES = "CSV file (*.csv)"
 
@@ -44,6 +45,7 @@ class PageApi:
         self.term_list = app.term_list
         self.save_terms = app.save_terms
         self.add_variant = app.add_variant
+        self.choose_theme = app.choose_theme
         self._app = app
         self._setup = setup
         self._updater = updater
@@ -109,10 +111,15 @@ def main() -> None:
         width=1100,
         height=720,
         min_size=(760, 480),
-        background_color="#14161a",
+        background_color=_background(app.theme()),
     )
-    webview.start()
+    webview.start(icon=str(_ICON))
     _finish(app.close)
+
+
+def _background(theme: str) -> str:
+    """The page's background colour, shown while the page loads."""
+    return "#f6f7f9" if theme == "light" else "#0b0c0e"
 
 
 def _run_installer(installer: Path) -> None:

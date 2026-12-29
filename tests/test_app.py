@@ -220,6 +220,22 @@ def test_settings_are_kept_between_runs(engine: FakeEngine, site: FakeSite, tmp_
     assert settings["translate_others"] is False
 
 
+def test_the_theme_can_change_while_a_dub_runs_and_is_kept(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    app = open_app(engine, site, tmp_path)
+    assert app.state()["settings"]["theme"] == "dark"
+    start(app)
+    app.choose_theme("light")
+
+    assert open_app(engine, site, tmp_path).state()["settings"]["theme"] == "light"
+
+
+def test_an_unknown_theme_is_refused(app: App) -> None:
+    with pytest.raises(ValueError):
+        app.choose_theme("pink")
+
+
 def test_settings_cannot_change_while_a_dub_runs(app: App) -> None:
     start(app)
 

@@ -13,7 +13,7 @@ from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
 from rodnoy.languages import LANGUAGES, language_name
 from rodnoy.listener import Utterance
 from rodnoy.mediamtx import SOURCE_PATH, local_address
-from rodnoy.settings import Settings, load_settings, save_settings
+from rodnoy.settings import THEMES, Settings, load_settings, save_settings
 from rodnoy.storage import set_aside_if_broken
 from rodnoy.terms import Term, TermList, is_new_variant
 from rodnoy.terms_csv import read_csv, write_csv
@@ -196,6 +196,16 @@ class App:
     def _set_voice(self, language: str, key: str) -> None:
         self._save(replace(self._settings, dubs={**self._settings.dubs, language: key}))
         self._dubs[language].error = ""
+
+    def choose_theme(self, theme: str) -> None:
+        """Change the window's look, which may be done while Dubs run."""
+        if theme not in THEMES:
+            raise ValueError(f"Rodnoy has no {theme} theme")
+        with self._lock:
+            self._save(replace(self._settings, theme=theme))
+
+    def theme(self) -> str:
+        return self._settings.theme
 
     def save_settings(self, changes: Mapping[str, object]) -> None:
         with self._lock:
