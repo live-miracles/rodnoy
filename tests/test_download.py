@@ -5,10 +5,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from typing import override
+from zipfile import ZipFile
 
 import pytest
 
-from rodnoy.download import DownloadError, download
+from rodnoy.download import DownloadError, download, unpack
 
 CONTENT = bytes(range(256)) * 4000
 CHECKSUM = sha256(CONTENT).hexdigest()
@@ -109,3 +110,26 @@ def test_a_file_that_is_already_there_is_not_downloaded(site: Site, tmp_path: Pa
 def test_an_unreachable_site_is_reported(tmp_path: Path) -> None:
     with pytest.raises(DownloadError):
         download("http://127.0.0.1:9/file", CHECKSUM, tmp_path / "file", ignore)
+
+
+def test_a_zip_is_unpacked_without_its_outer_folder(tmp_path: Path) -> None:
+    archive = tmp_path / "tool.zip"
+    with ZipFile(archive, "w") as file:
+        file.writestr("tool-1.0/bin/tool.exe", "program")
+        file.writestr("tool-1.0/README", "text")
+
+    unpack(archive, tmp_path / "tool")
+
+    assert (tmp_path / "tool" / "bin" / "tool.exe").read_text() == "program"
+    assert not archive.exists()
+
+
+def test_a_flat_zip_is_unpacked_as_it_is(tmp_path: Path) -> None:
+    archive = tmp_path / "tool.zip"
+    with ZipFile(archive, "w") as file:
+        file.writestr("tool.exe", "program")
+        file.writestr("LICENSE", "text")
+
+    unpack(archive, tmp_path / "tool")
+
+    assert (tmp_path / "tool" / "tool.exe").read_text() == "program"

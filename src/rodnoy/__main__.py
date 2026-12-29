@@ -1,17 +1,23 @@
 """Entry point: opens the app window."""
 
 import logging
+import os
+import subprocess
 from collections.abc import Callable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from threading import Thread
+from typing import Any
 
 import webview
 
-from rodnoy import __version__, paths
+from rodnoy import __version__, paths, single_instance
 from rodnoy.app import App
 from rodnoy.download import download
 from rodnoy.engine import Engine
+from rodnoy.parts import all_parts
+from rodnoy.setup import Setup
+from rodnoy.update import LATEST_RELEASE, Updater
 from rodnoy.voices import VoiceStore, load_catalogue
 
 _PAGE = Path(__file__).parent / "web" / "index.html"
@@ -22,8 +28,11 @@ _CSV_FILES = "CSV file (*.csv)"
 class PageApi:
     """What the page may call: these actions of the App and nothing else."""
 
-    def __init__(self, app: App) -> None:
-        self.state = app.state
+    def __init__(self, app: App, setup: Setup, updater: Updater) -> None:
+        self.download_update = updater.download
+        self.install_update = updater.install
+        self.check_ollama = setup.check_ollama
+        self.pull_model = setup.pull_model
         self.start = app.start
         self.stop = app.stop
         self.add_dub = app.add_dub
@@ -36,6 +45,20 @@ class PageApi:
         self.save_terms = app.save_terms
         self.add_variant = app.add_variant
         self._app = app
+        self._setup = setup
+        self._updater = updater
+
+    def state(self) -> dict[str, Any]:
+        return {
+            **self._app.state(),
+            "setup": self._setup.state(),
+            "update": self._updater.state(),
+        }
+
+    def install(self) -> None:
+        """Download everything that is missing on this PC."""
+        self._setup.install()
+        self._app.download_missing_voices()
 
     def import_terms(self) -> None:
         """Ask for a CSV file and add its terms."""
@@ -62,17 +85,26 @@ class PageApi:
 
 
 def main() -> None:
+    if not single_instance.claim():
+        return
     _log_to(paths.HOME / "rodnoy.log")
     engine = Engine(
         lambda: app.terms,
         lambda utterance: app.on_utterance(utterance),
         lambda language, event: app.on_dub(language, event),
     )
-    app = App(engine, paths.HOME, VoiceStore(paths.VOICES, load_catalogue(), download))
+    setup = Setup(all_parts(), lambda: app.ollama(), lambda: app.open_port())
+    voices = VoiceStore(paths.VOICES, load_catalogue(), download)
+    app = App(engine, paths.HOME, voices, setup.is_ready)
+    Thread(target=setup.check_ollama, daemon=True).start()
+    updater = Updater(__version__, LATEST_RELEASE, paths.UPDATES, app.all_stopped, _run_installer)
+    if "RODNOY_UV" in os.environ:
+        # Only when installed: the launcher sets this, and a repository updates with git.
+        Thread(target=updater.check, daemon=True).start()
     webview.create_window(
         f"rodnoy {__version__}",
         str(_PAGE),
-        js_api=PageApi(app),
+        js_api=PageApi(app, setup, updater),
         width=1100,
         height=720,
         min_size=(760, 480),
@@ -80,6 +112,12 @@ def main() -> None:
     )
     webview.start()
     _finish(app.close)
+
+
+def _run_installer(installer: Path) -> None:
+    """Start the installer and close; it waits for that and then opens the new version."""
+    subprocess.Popen([installer, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/UPDATE=yes"])
+    webview.windows[0].destroy()
 
 
 def _finish(close: Callable[[], None]) -> None:

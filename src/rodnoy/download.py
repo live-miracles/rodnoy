@@ -1,11 +1,13 @@
 """Downloads files whose checksum is pinned, and goes on with broken downloads."""
 
 import http.client
+import shutil
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from hashlib import file_digest
 from pathlib import Path
+from zipfile import ZipFile
 
 _CHUNK = 256 * 1024
 _TIMEOUT = 30
@@ -58,3 +60,19 @@ def _receive(url: str, part: Path, on_progress: Callable[[int], None]) -> None:
                 on_progress(received)
     if received < expected:
         raise ConnectionError("not everything arrived")
+
+
+def unpack(archive: Path, folder: Path) -> None:
+    """Unpack a zip into `folder`, which appears only once complete, and delete the zip.
+
+    An outer folder that holds everything in the zip is left out.
+    """
+    draft = folder.with_name(folder.name + ".new")
+    shutil.rmtree(draft, ignore_errors=True)
+    with ZipFile(archive) as file:
+        file.extractall(draft)
+    inside = list(draft.iterdir())
+    content = inside[0] if len(inside) == 1 and inside[0].is_dir() else draft
+    content.replace(folder)
+    shutil.rmtree(draft, ignore_errors=True)
+    archive.unlink()

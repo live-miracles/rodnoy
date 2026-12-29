@@ -1,5 +1,6 @@
 import { byId, call, draw, element, languageOptions, showMessage } from "./dom.js";
 import { drawVoices, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
+import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 
 const REFRESH_MS = 300;
@@ -11,7 +12,7 @@ function drawSource(source, anyRunning) {
   light.className = `light ${source.live ? "live" : anyRunning ? "bad" : ""}`;
   byId("source-text").textContent = source.live
     ? "Source is live"
-    : `${anyRunning ? "No Source. " : ""}Send it to ${source.address}`;
+    : `${anyRunning ? "No Source. " : ""}Send the Source to ${source.address}`;
 }
 
 const STATUS = {
@@ -23,7 +24,7 @@ const STATUS = {
 
 function dubCard(dub) {
   let [text, light] = STATUS[dub.status];
-  if (dub.status === "running" && !dub.live) [text, light] = ["Not reaching SRT", "bad"];
+  if (dub.status === "running" && !dub.live) [text, light] = ["Connecting to SRT…", "wait"];
   const stopped = dub.status === "stopped";
   const button = element("button", {
     textContent: stopped ? "Start" : "Stop",
@@ -155,6 +156,27 @@ for (const button of document.querySelectorAll("nav button")) {
   };
 }
 
+function drawUpdate(update) {
+  byId("update").hidden = update.status === "none";
+  draw("update", update, () => {
+    const button = (textContent, action) =>
+      element("button", { textContent, className: "main", onclick: () => call(action) });
+    const downloaded = update.status === "downloaded";
+    return [
+      element("span", {}, `Update available: rodnoy ${update.version}`),
+      update.status === "available" ? button("Download", "download_update") : "",
+      update.status === "downloading"
+        ? element("progress", { max: update.total, value: update.received })
+        : "",
+      update.may_install ? button("Install and restart", "install_update") : "",
+      downloaded && !update.may_install
+        ? element("span", { className: "hint" }, "Downloaded. Stop every Dub to install it.")
+        : "",
+      update.error ? element("span", { className: "error" }, update.error) : "",
+    ];
+  });
+}
+
 async function refresh() {
   try {
     const state = await window.pywebview.api.state();
@@ -171,6 +193,8 @@ async function refresh() {
     ]);
     drawTranscript(state);
     drawTermLanguages(state);
+    drawSetup(state);
+    drawUpdate(state.update);
     drawSettings(state, anyRunning);
   } finally {
     setTimeout(refresh, REFRESH_MS);

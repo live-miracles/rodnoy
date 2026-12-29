@@ -26,8 +26,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --frozen
-      - run: uv run --frozen ruff format --check
-      - run: uv run --frozen ruff check
-      - run: uv run --frozen ty check
-      - run: uv run --frozen pytest
+      # All but NVIDIA's libraries, over 1 GB that no check needs.
+      - run: >-
+          uv sync --frozen --all-extras
+          --no-install-package nvidia-cublas-cu12
+          --no-install-package nvidia-cudnn-cu12
+          --no-install-package nvidia-cuda-nvrtc-cu12
+      - run: uv run --frozen --no-sync ruff format --check
+      - run: uv run --frozen --no-sync ruff check
+      - run: uv run --frozen --no-sync ty check
+      - run: uv run --frozen --no-sync pytest

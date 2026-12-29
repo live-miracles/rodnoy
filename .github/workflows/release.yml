@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish the installer
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      # To publish the release.
+      contents: write
+    env:
+      # Inno Setup's compiler, from its NuGet package.
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 116cc1548c861f2f9bb9aef9b3017ed834e49804b6435853a8b6ba2e8f76ba67
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The uv that goes into the installer.
+          version: 0.14.0
+      - name: Check that the tag matches the version
+        shell: pwsh
+        run: |
+          $version = uv version --short
+          if ("v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "The tag is $env:GITHUB_REF_NAME, but pyproject.toml says $version"
+          }
+      - name: Test
+        run: |
+          uv sync --frozen --all-extras --no-install-package nvidia-cublas-cu12 --no-install-package nvidia-cudnn-cu12 --no-install-package nvidia-cuda-nvrtc-cu12
+          uv run --frozen --no-sync pytest
+      - name: Get Inno Setup
+        shell: pwsh
+        run: |
+          $package = "$env:RUNNER_TEMP\inno.zip"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/tools.innosetup/$env:INNO_VERSION/tools.innosetup.$env:INNO_VERSION.nupkg" -OutFile $package
+          if ((Get-FileHash $package).Hash -ne $env:INNO_SHA256) { throw "Inno Setup has another checksum" }
+          Expand-Archive $package "$env:RUNNER_TEMP\inno"
+      - name: Build
+        shell: pwsh
+        run: installer/build.ps1 -InnoCompiler "$env:RUNNER_TEMP\inno\tools\ISCC.exe"
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item build/rodnoy-setup-*.exe) --title $env:GITHUB_REF_NAME --generate-notes --verify-tag

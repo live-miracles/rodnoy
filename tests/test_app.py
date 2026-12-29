@@ -24,9 +24,10 @@ class FakeEngine:
         self.may_start = Event()
         self.may_start.set()
         self.fails_with: Exception | None = None
+        self.opened: list[int] = []
 
     def open(self, srt_port: int) -> None:
-        pass
+        self.opened.append(srt_port)
 
     def start(self, language: str, voice: str, settings: Settings) -> None:
         self.may_start.wait(5)
@@ -80,6 +81,7 @@ class FakeSite:
 
     def __init__(self) -> None:
         self.fails = False
+        self.set_up = True
         self.may_finish = Event()
         self.may_finish.set()
 
@@ -108,7 +110,9 @@ def app(engine: FakeEngine, site: FakeSite, tmp_path: Path) -> App:
 def open_app(engine: FakeEngine, site: FakeSite, folder: Path) -> App:
     (folder / "voices").mkdir(exist_ok=True)
     (folder / "voices" / "ru_RU-dmitri-medium.onnx").touch()
-    return App(engine, folder, VoiceStore(folder / "voices", CATALOGUE, site.download))
+    return App(
+        engine, folder, VoiceStore(folder / "voices", CATALOGUE, site.download), lambda: site.set_up
+    )
 
 
 def dub(app: App, language: str = "ru") -> dict[str, Any]:
@@ -379,3 +383,29 @@ def test_a_dub_whose_voice_is_not_downloaded_says_so(
 
     assert "Voice" in dub(app)["error"]
     assert engine.started == []
+
+
+def test_nothing_runs_before_the_setup_is_done(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    site.set_up = False
+    app = open_app(engine, site, tmp_path)
+
+    app.start("ru")
+
+    assert "setup" in dub(app)["error"]
+    assert engine.started == []
+    assert engine.opened == []
+
+    site.set_up = True
+    app.open_port()
+    start(app)
+    assert engine.opened == [8890]
+
+
+def test_the_setup_gets_the_voices_of_the_dubs(app: App, tmp_path: Path) -> None:
+    (tmp_path / "voices" / "ru_RU-dmitri-medium.onnx").unlink()
+
+    app.download_missing_voices()
+
+    wait_until(lambda: voice(app, "ru_RU-dmitri-medium")["installed"])

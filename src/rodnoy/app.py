@@ -43,9 +43,16 @@ class _DubState:
 class App:
     """Its methods may be called from any thread. A refused action raises ValueError."""
 
-    def __init__(self, engine: DubEngine, folder: Path, voices: VoiceStore) -> None:
+    def __init__(
+        self,
+        engine: DubEngine,
+        folder: Path,
+        voices: VoiceStore,
+        is_set_up: Callable[[], bool],
+    ) -> None:
         self._engine = engine
         self._voices = voices
+        self._is_set_up = is_set_up
         self._settings_file = folder / "settings.json"
         self._terms_file = folder / "terms.json"
         self._lock = Lock()
@@ -56,7 +63,7 @@ class App:
         self._phrases: dict[int, dict[str, Any]] = {}
         self._downloads: dict[str, dict[str, Any]] = {}
         self._error = ""
-        self._open_port()
+        self.open_port()
 
     def state(self) -> dict[str, Any]:
         """Everything the window shows."""
@@ -92,6 +99,9 @@ class App:
         with self._lock:
             dub = self._dubs[language]
             if dub.status != "stopped":
+                return
+            if not self._is_set_up():
+                dub.error = "Finish the setup first"
                 return
             voice = self._settings.dubs[language]
             if not voice:
@@ -150,6 +160,16 @@ class App:
             self._downloads[key] = progress
         Thread(target=self._download_voice, args=(key, progress), daemon=True).start()
 
+    def download_missing_voices(self) -> None:
+        """Get the Voice of every Dub that lacks it, as on a new PC."""
+        for voice in self._settings.dubs.values():
+            if voice in self._voices and not self._voices.is_installed(voice):
+                self.download_voice(voice)
+
+    def ollama(self) -> tuple[str, str]:
+        """The address of Ollama and the translation model."""
+        return self._settings.ollama_url, self._settings.ollama_model
+
     def _download_voice(self, key: str, progress: dict[str, Any]) -> None:
         try:
             self._voices.download(key, lambda received: progress.update(received=received))
@@ -168,10 +188,10 @@ class App:
 
     def save_settings(self, changes: Mapping[str, object]) -> None:
         with self._lock:
-            if any(dub.status != "stopped" for dub in self._dubs.values()):
+            if not self._all_stopped():
                 raise ValueError("Stop every Dub before changing the settings")
             self._save(_changed(self._settings, changes))
-        self._open_port()
+        self.open_port()
 
     def term_list(self) -> list[dict[str, Any]]:
         return [from_term(term) for term in self.terms.terms]
@@ -213,6 +233,13 @@ class App:
             seen.add(term.source.casefold())
         self.terms = TermList(terms)
         save_terms(self._terms_file, self.terms)
+
+    def all_stopped(self) -> bool:
+        with self._lock:
+            return self._all_stopped()
+
+    def _all_stopped(self) -> bool:
+        return all(dub.status == "stopped" for dub in self._dubs.values())
 
     def close(self) -> None:
         self._engine.close()
@@ -258,7 +285,10 @@ class App:
         save_settings(self._settings_file, settings)
         self._settings = settings
 
-    def _open_port(self) -> None:
+    def open_port(self) -> None:
+        """Receive the Source, so that it can connect before any Dub runs."""
+        if not self._is_set_up():
+            return
         try:
             self._engine.open(self._settings.srt_port)
             self._error = ""

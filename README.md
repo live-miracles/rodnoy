@@ -4,7 +4,7 @@ Local AI dubbing of a live programme. Rodnoy listens to a live **Source** over S
 
 *Родной язык*: "native language" in Russian.
 
-**Status: early.** The repository is set up; the app is being built. The first goal is English to Russian, 3–5 s behind the speaker.
+**Status: early.** English to Russian works, 2–3 s behind the end of each phrase on a Quadro RTX 4000. It has not been used in a show yet.
 
 Terms are defined in [GLOSSARY.md](GLOSSARY.md). Architecture decisions are in [docs/adr](docs/adr).
 
@@ -22,20 +22,28 @@ encoder or vMix ──SRT──► MediaMTX ──► rodnoy
 
 vMix does the rest: ducking the Source under the Dub, auto-gain and noise suppression.
 
+The Term list travels between PCs as a CSV file: a `term` column, `variants` separated by semicolons, one column per language code (`ru`), and optionally `ru pronunciation`.
+
 ## Requirements
 
 - Windows 10 or 11, 64-bit
 - An NVIDIA GPU with 8 GB of memory or more
 - [Ollama](https://ollama.com), on the same PC or reachable over the network
 
+## Install
+
+Run `rodnoy-setup-….exe` from the [latest release](https://github.com/live-miracles/rodnoy/releases/latest). On first start, the Setup screen downloads about 4 GB. Do this before the day of a show.
+
+Everything is kept in `%LOCALAPPDATA%\rodnoy`. To set up a PC without internet, install rodnoy there and copy that folder from a PC that is set up; Ollama and its model are separate. If something goes wrong, `rodnoy.log` in that folder says more.
+
 ## Develop
 
 Install [uv](https://docs.astral.sh/uv/), then:
 
 ```sh
-uv sync
+uv sync --extra models                # speech recognition and CUDA included
 git config core.hooksPath .githooks   # format, lint and type check before each commit
-uv run rodnoy
+uv run rodnoy                         # its Setup screen gets the other parts
 ```
 
 | Task | Command |
@@ -44,6 +52,11 @@ uv run rodnoy
 | Lint | `uv run ruff check` |
 | Type check | `uv run ty check` |
 | Test | `uv run pytest` |
+| Build the installer (needs [Inno Setup](https://jrsoftware.org/isinfo.php)) | `installer/build.ps1` |
+| Pick up new Voices | `uv run scripts/update_voices.py path/to/ffmpeg.exe` |
+| Measure delay, GPU and models | `uv run scripts/measure.py --help` |
+
+To release, set the same version in `pyproject.toml` and `src/rodnoy/__init__.py`, run `uv lock`, and push the tag `v<version>`: GitHub Actions publishes the installer, and running copies offer it as an update.
 
 ## Licence
 

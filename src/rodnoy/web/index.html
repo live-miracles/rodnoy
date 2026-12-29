@@ -9,12 +9,14 @@
     <header>
       <nav>
         <button data-screen="dubs" class="current">Dubs</button>
+        <button data-screen="setup" id="setup-tab">Setup</button>
         <button data-screen="languages">Languages</button>
         <button data-screen="terms">Term list</button>
         <button data-screen="settings">Settings</button>
       </nav>
       <p id="source"><span class="light"></span> <span id="source-text"></span></p>
     </header>
+    <div id="update" class="row" hidden></div>
     <p id="message" role="alert" hidden></p>
 
     <main id="dubs" class="screen">
@@ -28,6 +30,11 @@
         <select id="variant-term" aria-label="Term"></select>
         <button type="submit" class="main">Add as variant</button>
       </form>
+    </main>
+
+    <main id="setup" class="screen" hidden>
+      <div id="setup-parts"></div>
+      <div id="setup-ollama"></div>
     </main>
 
     <main id="languages" class="screen" hidden>

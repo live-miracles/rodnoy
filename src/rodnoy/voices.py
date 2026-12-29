@@ -31,6 +31,9 @@ class VoiceStore:
             for key, voice in self._voices.items()
         ]
 
+    def __contains__(self, key: str) -> bool:
+        return key in self._voices
+
     def is_installed(self, key: str) -> bool:
         return self._model(key).exists()
 

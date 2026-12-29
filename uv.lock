@@ -9,6 +9,9 @@ required-markers = [
     "platform_machine == 'AMD64' and sys_platform == 'win32'",
 ]
 
+[manifest]
+build-constraints = [{ name = "setuptools", specifier = "==80.9.0" }]
+
 [[package]]
 name = "anyio"
 version = "4.16.0"
@@ -756,11 +759,15 @@ name = "rodnoy"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "faster-whisper" },
     { name = "numpy" },
+    { name = "pywebview" },
+]
+
+[package.optional-dependencies]
+models = [
+    { name = "faster-whisper" },
     { name = "nvidia-cublas-cu12", marker = "sys_platform == 'win32'" },
     { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'win32'" },
-    { name = "pywebview" },
 ]
 
 [package.dev-dependencies]
@@ -772,12 +779,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "faster-whisper", specifier = ">=1.2.1" },
+    { name = "faster-whisper", marker = "extra == 'models'", specifier = ">=1.2.1" },
     { name = "numpy", specifier = ">=2.6.0" },
-    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'win32'", specifier = ">=12.9.2.10" },
-    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'win32'", specifier = ">=9.29.0.40" },
+    { name = "nvidia-cublas-cu12", marker = "sys_platform == 'win32' and extra == 'models'", specifier = ">=12.9.2.10" },
+    { name = "nvidia-cudnn-cu12", marker = "sys_platform == 'win32' and extra == 'models'", specifier = ">=9.29.0.40" },
     { name = "pywebview", specifier = ">=6.2.1" },
 ]
+provides-extras = ["models"]
 
 [package.metadata.requires-dev]
 dev = [

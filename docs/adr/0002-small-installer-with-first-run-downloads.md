@@ -5,7 +5,8 @@ Rodnoy needs about 2.5 GB of parts besides its own code: NVIDIA's CUDA libraries
 The installer therefore holds only rodnoy's code and [uv](https://docs.astral.sh/uv/). On first run, a setup screen downloads what is missing into `%LOCALAPPDATA%\rodnoy`, with a progress bar per part:
 
 - **Python packages, CUDA wheels included:** uv installs them from the repository's lock file, which pins each package's version and checksum.
-- **Everything else** (the Whisper model, MediaMTX, ffmpeg, Piper and Voices): rodnoy downloads it from URLs whose version and SHA-256 are pinned in the repository, resumes broken downloads, and refuses a file whose checksum differs.
+- **Piper** is a Python package too, so uv installs it the same way, but from a lock file and into an environment of its own (`piper/`), because rodnoy runs it as a separate program (ADR 0001).
+- **Everything else** (the Whisper model, MediaMTX, ffmpeg and Voices): rodnoy downloads it from URLs whose version and SHA-256 are pinned in the repository, resumes broken downloads, and refuses a file whose checksum differs.
 - **The translation model** stays in Ollama, which rodnoy asks to pull it.
 
 Updates replace only the small app; downloaded parts are kept, and a new release that pins a different version downloads only that part.
@@ -18,5 +19,6 @@ Updates replace only the small app; downloaded parts are kept, and a new release
 ## Consequences
 
 - The first run needs internet and takes a while, so a PC is set up before a show, not during it.
-- A PC without internet is set up by copying `%LOCALAPPDATA%\rodnoy` from one that has everything; rodnoy finds the parts and downloads nothing.
+- A small launcher, `rodnoy.exe`, installs Python and the few packages the window needs before the setup screen can appear.
+- A PC without internet is set up by copying `%LOCALAPPDATA%\rodnoy` from one that has everything; rodnoy finds the parts and downloads nothing. Python environments do not survive being moved, so uv's cache stays in that folder, and rodnoy puts the packages in place from it again.
 - Updates are offered at start-up, downloaded and installed only when the Operator clicks, and never while a Dub runs.

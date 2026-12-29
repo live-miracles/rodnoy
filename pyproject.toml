@@ -5,11 +5,16 @@ description = "Local AI dubbing of a live stream: speech recognition, translatio
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "faster-whisper>=1.2.1",
     "numpy>=2.6.0",
+    "pywebview>=6.2.1",
+]
+
+[project.optional-dependencies]
+# Too large for the installer: the setup screen installs these (ADR 0002).
+models = [
+    "faster-whisper>=1.2.1",
     "nvidia-cublas-cu12>=12.9.2.10 ; sys_platform == 'win32'",
     "nvidia-cudnn-cu12>=9.29.0.40 ; sys_platform == 'win32'",
-    "pywebview>=6.2.1",
 ]
 
 [project.scripts]
@@ -36,7 +41,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "N"]
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ty.src]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 
 [tool.ty.rules]
 # Warnings fail the check too, so nothing is left half-reported.
@@ -48,3 +53,5 @@ testpaths = ["tests"]
 [tool.uv]
 # Only resolve to package versions that have a wheel for Windows, which some CUDA releases lack.
 required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+# proxy-tools, which pywebview needs, has no wheel: each PC builds it, with this version.
+build-constraint-dependencies = ["setuptools==80.9.0"]

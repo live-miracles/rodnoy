@@ -2,7 +2,7 @@
 
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import IO
 
@@ -83,6 +83,7 @@ def start(
     stdout: int | IO[bytes] = subprocess.DEVNULL,
     stderr: int | IO[bytes] = subprocess.DEVNULL,
     cwd: Path | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> subprocess.Popen[bytes]:
     process = subprocess.Popen(
         [str(part) for part in command],
@@ -90,6 +91,7 @@ def start(
         stdout=stdout,
         stderr=stderr,
         cwd=cwd,
+        env=env,
         creationflags=_FLAGS,
     )
     _tie_to_rodnoy(process)

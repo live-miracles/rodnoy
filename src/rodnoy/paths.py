@@ -4,12 +4,15 @@ import os
 from pathlib import Path
 
 HOME = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share")) / "rodnoy"
-SETTINGS = HOME / "settings.json"
-TERMS = HOME / "terms.json"
 PARTS = HOME / "parts"
 VOICES = HOME / "voices"
+UPDATES = HOME / "updates"
 
-MEDIAMTX = PARTS / "mediamtx-1.23.0" / "mediamtx.exe"
-FFMPEG = PARTS / "ffmpeg-9.1" / "bin" / "ffmpeg.exe"
-PIPER_PYTHON = PARTS / "piper-1.9.3" / "Scripts" / "python.exe"
-WHISPER = PARTS / "whisper-large-v3-turbo"
+# Each folder carries its version, so a release that pins another one downloads it anew.
+MEDIAMTX_FOLDER = PARTS / "mediamtx-1.23.0"
+MEDIAMTX = MEDIAMTX_FOLDER / "mediamtx.exe"
+FFMPEG_FOLDER = PARTS / "ffmpeg-9.1"
+FFMPEG = FFMPEG_FOLDER / "bin" / "ffmpeg.exe"
+WHISPER = PARTS / "whisper-large-v3-turbo-0a363e9"
+PIPER_FOLDER = PARTS / "piper"
+PIPER_PYTHON = PIPER_FOLDER / "Scripts" / "python.exe"
