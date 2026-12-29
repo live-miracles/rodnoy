@@ -20,6 +20,10 @@ _Avoid_: Output language, channel
 What rodnoy sends for one Target language: the translated voice, with the translated text shown as a picture.
 _Avoid_: Programme, output, stream, track
 
+**Voice**:
+A synthetic speaker of one Target language, male or female, downloaded separately; each Dub speaks in one Voice, chosen while the Dub is stopped.
+_Avoid_: Speaker, model, TTS
+
 **Term list**:
 A list of words and names, kept by each user of rodnoy, that must not be translated. Each has one base spelling per Target language, which may take that language's grammatical endings (Махамудра, Махамудру).
 _Avoid_: Glossary, dictionary, vocabulary
