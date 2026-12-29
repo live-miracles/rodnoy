@@ -119,7 +119,7 @@ def main() -> None:
 
 def _background(theme: str) -> str:
     """The page's background colour, shown while the page loads."""
-    return "#f6f7f9" if theme == "light" else "#0b0c0e"
+    return "#faf7f3" if theme == "light" else "#0f0d0c"
 
 
 def _run_installer(installer: Path) -> None:

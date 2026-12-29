@@ -1,21 +1,22 @@
 /* The light theme takes after Vercel's design, the dark one after Linear's. */
 :root {
   color-scheme: dark;
-  --back: light-dark(#f6f7f9, #0b0c0e);
-  --bar: light-dark(#ffffff, #0f1012);
-  --panel: light-dark(#ffffff, #141518);
-  --raised: light-dark(#f1f2f5, #1c1e22);
-  --field: light-dark(#ffffff, #191b1f);
-  --line: light-dark(#e6e8ec, #25272d);
-  --line-strong: light-dark(#d3d6dd, #363941);
-  --text: light-dark(#16181d, #f3f4f6);
-  --quiet: light-dark(#626873, #8f95a1);
-  /* Blue, as red is kept for errors. */
-  --accent: light-dark(#1d63d8, #5b9dff);
-  --accent-hover: light-dark(#1753b8, #7ab0ff);
-  --accent-text: light-dark(#1a57bd, #a9ccff);
-  --accent-soft: light-dark(#eaf2fe, #16233a);
-  --on-accent: light-dark(#ffffff, #0b1220);
+  --back: light-dark(#faf7f3, #0f0d0c);
+  --bar: light-dark(#fffdfb, #13100e);
+  --panel: light-dark(#ffffff, #181513);
+  --raised: light-dark(#f5efe8, #221d1a);
+  --field: light-dark(#ffffff, #1e1a17);
+  --line: light-dark(#ede5dc, #2d2723);
+  --line-strong: light-dark(#ddd1c4, #433a34);
+  --text: light-dark(#1f1815, #f7f3ef);
+  --quiet: light-dark(#71645a, #a2978d);
+  /* The gold of the icon's headscarf, darker on light so that text stays readable.
+     Red is kept for errors. */
+  --accent: light-dark(#a55a00, #f5b335);
+  --accent-hover: light-dark(#8a4b00, #ffc45c);
+  --accent-text: light-dark(#8a4b00, #ffd993);
+  --accent-soft: light-dark(#fcefd8, #2e2310);
+  --on-accent: light-dark(#ffffff, #2a1410);
   --live: light-dark(#14804a, #3fcf7f);
   --live-soft: light-dark(#e3f5eb, #12291d);
   --wait: light-dark(#98590a, #f0b341);
@@ -645,6 +646,8 @@ input[type="checkbox"]:checked {
 }
 input[type="checkbox"]:checked::after {
   translate: 16px;
+  /* A white knob would be faint on the gold of the dark theme. */
+  background: var(--on-accent);
 }
 #settings-form .main {
   justify-self: start;
