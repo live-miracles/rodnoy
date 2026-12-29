@@ -1,55 +1,68 @@
-"""Entry point: a console program for now. The app window comes later."""
+"""Entry point: opens the app window."""
 
-from threading import Event
+import logging
+from collections.abc import Callable
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+from threading import Thread
+
+import webview
 
 from rodnoy import __version__, paths
-from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
+from rodnoy.app import App
 from rodnoy.engine import Engine
-from rodnoy.mediamtx import SOURCE_PATH, local_address
-from rodnoy.settings import load_settings
-from rodnoy.terms_file import load_terms
 
-TARGET_LANGUAGE = "ru"
-VOICE = "ru_RU-dmitri-medium"
+_PAGE = Path(__file__).parent / "web" / "index.html"
+_CLOSE_SECONDS = 10
+
+
+class PageApi:
+    """What the page may call: these actions of the App and nothing else."""
+
+    def __init__(self, app: App) -> None:
+        self.state = app.state
+        self.start = app.start
+        self.stop = app.stop
+        self.add_dub = app.add_dub
+        self.remove_dub = app.remove_dub
+        self.save_settings = app.save_settings
 
 
 def main() -> None:
-    settings = load_settings(paths.SETTINGS)
-    terms = load_terms(paths.TERMS)
-    print(f"rodnoy {__version__}: loading the models…", flush=True)
-    stopped = Event()
-    engine = Engine(lambda: terms, lambda _: None, _print_event)
-    try:
-        engine.start(TARGET_LANGUAGE, VOICE, settings)
-        server = f"srt://{local_address()}:{settings.srt_port}?streamid="
-        print(
-            f"Send the Source to {server}publish:{SOURCE_PATH}\n"
-            f"Read the Dub from {server}read:{TARGET_LANGUAGE}",
-            flush=True,
-        )
-        # With a timeout, because Ctrl+C does not interrupt an endless wait on Windows.
-        while not stopped.wait(1):
-            pass
-    except KeyboardInterrupt:
-        pass
-    finally:
-        engine.close()
+    _log_to(paths.HOME / "rodnoy.log")
+    engine = Engine(
+        lambda: app.terms,
+        lambda utterance: app.on_utterance(utterance),
+        lambda language, event: app.on_dub(language, event),
+    )
+    app = App(engine, paths.HOME)
+    webview.create_window(
+        f"rodnoy {__version__}",
+        str(_PAGE),
+        js_api=PageApi(app),
+        width=1100,
+        height=720,
+        min_size=(760, 480),
+        background_color="#14161a",
+    )
+    webview.start()
+    _finish(app.close)
 
 
-def _print_event(language: str, event: DubEvent) -> None:
-    match event:
-        case Translated(utterance, translation, translate_seconds, speak_seconds):
-            line = (
-                f"\n{utterance.text}\n{translation}\n"
-                f"  pause {utterance.cut_seconds:.2f} s, "
-                f"Whisper {utterance.recognise_seconds:.2f} s, "
-                f"translation {translate_seconds:.2f} s, Voice {speak_seconds:.2f} s"
-            )
-        case Spoken(_, translation, delay):
-            line = f"  {language} spoken {delay:.2f} s behind: {translation}"
-        case Skipped(_, text, reason):
-            line = f"  {language} skipped, {reason}: {text}"
-    print(line, flush=True)
+def _finish(close: Callable[[], None]) -> None:
+    """Stop the Dubs, but do not keep a closed window's program around if that hangs."""
+    closing = Thread(target=close, daemon=True)
+    closing.start()
+    closing.join(_CLOSE_SECONDS)
+
+
+def _log_to(file: Path) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(file, maxBytes=5_000_000, backupCount=2, encoding="utf-8")
+    logging.getLogger("faster_whisper").setLevel(logging.WARNING)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[handler]
+    )
 
 
 if __name__ == "__main__":

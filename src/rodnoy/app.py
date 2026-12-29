@@ -1,0 +1,217 @@
+"""What the Operator can do and see: the calls behind the app window."""
+
+import logging
+from collections.abc import Callable, Mapping
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from threading import Lock, Thread
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
+from rodnoy.languages import LANGUAGES, language_name
+from rodnoy.listener import Utterance
+from rodnoy.mediamtx import SOURCE_PATH, local_address
+from rodnoy.settings import Settings, load_settings, save_settings
+from rodnoy.terms_file import load_terms
+
+_KEPT_PHRASES = 200
+
+_log = logging.getLogger(__name__)
+
+
+class DubEngine(Protocol):
+    def open(self, srt_port: int) -> None: ...
+    def start(self, language: str, voice: str, settings: Settings) -> None: ...
+    def stop(self, language: str) -> None: ...
+    def source_is_live(self) -> bool: ...
+    def dub_is_live(self, language: str) -> bool: ...
+    def close(self) -> None: ...
+
+
+@dataclass
+class _DubState:
+    status: str = "stopped"
+    error: str = ""
+    delay: float | None = None
+
+
+class App:
+    """Its methods may be called from any thread. A refused action raises ValueError."""
+
+    def __init__(self, engine: DubEngine, folder: Path) -> None:
+        self._engine = engine
+        self._settings_file = folder / "settings.json"
+        self._lock = Lock()
+        self._settings = load_settings(self._settings_file)
+        # Replaced as a whole when it changes, so the Dubs always read a complete list.
+        self.terms = load_terms(folder / "terms.json")
+        self._dubs = {language: _DubState() for language in self._settings.dubs}
+        self._phrases: dict[int, dict[str, Any]] = {}
+        self._error = ""
+        self._open_port()
+
+    def state(self) -> dict[str, Any]:
+        """Everything the window shows."""
+        server = f"srt://{local_address()}:{self._settings.srt_port}?streamid="
+        with self._lock:
+            return {
+                "error": self._error,
+                "source": {
+                    "live": self._engine.source_is_live(),
+                    "address": f"{server}publish:{SOURCE_PATH}",
+                },
+                "dubs": [
+                    {
+                        "language": language,
+                        "name": language_name(language),
+                        "voice": self._settings.dubs[language],
+                        "live": self._engine.dub_is_live(language),
+                        "address": f"{server}read:{language}",
+                        **asdict(dub),
+                    }
+                    for language, dub in self._dubs.items()
+                ],
+                "phrases": [
+                    {**phrase, "dubs": {key: dict(dub) for key, dub in phrase["dubs"].items()}}
+                    for phrase in self._phrases.values()
+                ],
+                "settings": asdict(self._settings),
+                "languages": LANGUAGES,
+            }
+
+    def start(self, language: str) -> None:
+        with self._lock:
+            dub = self._dubs[language]
+            if dub.status != "stopped":
+                return
+            voice = self._settings.dubs[language]
+            if not voice:
+                dub.error = "Choose a Voice first"
+                return
+            settings = self._settings
+            dub.status, dub.error, dub.delay = "starting", "", None
+        self._in_background(
+            dub, lambda: self._engine.start(language, voice, settings), then="running"
+        )
+
+    def stop(self, language: str) -> None:
+        with self._lock:
+            dub = self._dubs[language]
+            if dub.status != "running":
+                return
+            dub.status = "stopping"
+        self._in_background(dub, lambda: self._engine.stop(language), then="stopped")
+
+    def add_dub(self, language: str) -> None:
+        if language not in LANGUAGES:
+            raise ValueError(f"Rodnoy does not know the language {language}")
+        with self._lock:
+            if language not in self._dubs:
+                self._save(replace(self._settings, dubs={**self._settings.dubs, language: ""}))
+                self._dubs[language] = _DubState()
+
+    def remove_dub(self, language: str) -> None:
+        with self._lock:
+            if self._dubs[language].status != "stopped":
+                raise ValueError("Stop the Dub before removing it")
+            dubs = {key: voice for key, voice in self._settings.dubs.items() if key != language}
+            self._save(replace(self._settings, dubs=dubs))
+            del self._dubs[language]
+
+    def save_settings(self, changes: Mapping[str, object]) -> None:
+        with self._lock:
+            if any(dub.status != "stopped" for dub in self._dubs.values()):
+                raise ValueError("Stop every Dub before changing the settings")
+            self._save(_changed(self._settings, changes))
+        self._open_port()
+
+    def close(self) -> None:
+        self._engine.close()
+
+    def on_utterance(self, utterance: Utterance) -> None:
+        with self._lock:
+            self._phrases[utterance.number] = {
+                "number": utterance.number,
+                "text": utterance.text,
+                "language": utterance.language,
+                "dubs": {},
+            }
+            while len(self._phrases) > _KEPT_PHRASES:
+                del self._phrases[next(iter(self._phrases))]
+
+    def on_dub(self, language: str, event: DubEvent) -> None:
+        with self._lock:
+            match event:
+                case Translated(utterance, translation, translate_seconds, speak_seconds):
+                    _log.info(
+                        "phrase %d %s: pause %.2f s, Whisper %.2f s, translation %.2f s, "
+                        "Voice %.2f s",
+                        *(utterance.number, language, utterance.cut_seconds),
+                        *(utterance.recognise_seconds, translate_seconds, speak_seconds),
+                    )
+                    self._show(utterance.number, language, text=translation, status="waiting")
+                case Spoken(number, _, delay):
+                    _log.info("phrase %d %s: spoken %.2f s behind", number, language, delay)
+                    self._show(number, language, status="spoken", delay=delay)
+                    if language in self._dubs:
+                        self._dubs[language].delay = delay
+                case Skipped(number, _, reason):
+                    _log.warning("phrase %d %s: left out, %s", number, language, reason)
+                    self._show(number, language, status=reason)
+
+    def _show(self, number: int, language: str, **changes: object) -> None:
+        phrase = self._phrases.get(number)
+        if phrase is not None:
+            shown = phrase["dubs"].setdefault(language, {"text": "", "status": "", "delay": None})
+            shown.update(changes)
+
+    def _save(self, settings: Settings) -> None:
+        save_settings(self._settings_file, settings)
+        self._settings = settings
+
+    def _open_port(self) -> None:
+        try:
+            self._engine.open(self._settings.srt_port)
+            self._error = ""
+        except Exception as error:
+            # Shown in the window, where the Operator can choose another port.
+            self._error = str(error)
+
+    def _in_background(self, dub: _DubState, action: Callable[[], None], then: str) -> None:
+        def run() -> None:
+            status, error = then, ""
+            try:
+                action()
+            except Exception as failure:
+                # Whatever went wrong, the Operator must see it and be able to try again.
+                status, error = "stopped", str(failure) or type(failure).__name__
+                _log.exception("A Dub could not be %s", then)
+            with self._lock:
+                dub.status, dub.error = status, error
+
+        Thread(target=run, daemon=True).start()
+
+
+def _changed(settings: Settings, changes: Mapping[str, object]) -> Settings:
+    changed = settings
+    for name, value in changes.items():
+        match name, value:
+            case "srt_port", int() if 0 < value < 65536 and not isinstance(value, bool):
+                changed = replace(changed, srt_port=value)
+            case "ollama_url", str() if _is_web_address(value.strip()):
+                changed = replace(changed, ollama_url=value.strip())
+            case "ollama_model", str() if value.strip():
+                changed = replace(changed, ollama_model=value.strip())
+            case "source_language", str() if value in LANGUAGES:
+                changed = replace(changed, source_language=value)
+            case "translate_others", bool():
+                changed = replace(changed, translate_others=value)
+            case _:
+                raise ValueError(f"{value!r} does not work as the setting {name}")
+    return changed
+
+
+def _is_web_address(text: str) -> bool:
+    parts = urlsplit(text)
+    return parts.scheme in ("http", "https") and bool(parts.hostname)

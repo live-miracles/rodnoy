@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>rodnoy</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button data-screen="dubs" class="current">Dubs</button>
+        <button data-screen="settings">Settings</button>
+      </nav>
+      <p id="source"><span class="light"></span> <span id="source-text"></span></p>
+    </header>
+    <p id="message" role="alert" hidden></p>
+
+    <main id="dubs" class="screen">
+      <section id="dub-side">
+        <div id="dub-list"></div>
+        <select id="add-dub" aria-label="Add a Dub"></select>
+      </section>
+      <section id="transcript" aria-label="Live transcript"></section>
+    </main>
+
+    <main id="settings" class="screen" hidden>
+      <form id="settings-form">
+        <label>Source language <select name="source_language"></select></label>
+        <label class="check">
+          <input type="checkbox" name="translate_others" />
+          Also translate other languages, once spoken for several seconds
+        </label>
+        <label>Ollama address <input name="ollama_url" type="url" required /></label>
+        <label>Translation model <input name="ollama_model" required /></label>
+        <label>SRT port <input name="srt_port" type="number" min="1" max="65535" required /></label>
+        <button type="submit" class="main">Save</button>
+        <p class="hint" id="settings-hint">Stop every Dub to change the settings.</p>
+      </form>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
