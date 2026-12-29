@@ -9,6 +9,7 @@
     <header>
       <nav>
         <button data-screen="dubs" class="current">Dubs</button>
+        <button data-screen="terms">Term list</button>
         <button data-screen="settings">Settings</button>
       </nav>
       <p id="source"><span class="light"></span> <span id="source-text"></span></p>
@@ -21,6 +22,33 @@
         <select id="add-dub" aria-label="Add a Dub"></select>
       </section>
       <section id="transcript" aria-label="Live transcript"></section>
+      <form id="variant-bar" hidden>
+        <span id="variant-text"></span>
+        <select id="variant-term" aria-label="Term"></select>
+        <button type="submit" class="main">Add as variant</button>
+      </form>
+    </main>
+
+    <main id="terms" class="screen" hidden>
+      <div class="row">
+        <button id="add-term" class="main">Add a term</button>
+        <button id="import-terms">Import CSV…</button>
+        <button id="export-terms">Export CSV…</button>
+        <label class="inline">Spelling in <select id="term-language"></select></label>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Term, as spoken</th>
+            <th>Sounds-like variants <small>separated by ;</small></th>
+            <th>Spelling <small>basic form</small></th>
+            <th>Pronunciation hint <small>if the Voice misreads it</small></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="term-rows"></tbody>
+      </table>
+      <p class="hint">Changes apply from the next phrase on.</p>
     </main>
 
     <main id="settings" class="screen" hidden>

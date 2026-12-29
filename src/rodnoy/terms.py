@@ -30,6 +30,11 @@ class Term:
     pronunciations: Mapping[str, str] = field(default_factory=dict)
 
 
+def is_new_variant(term: Term, text: str) -> bool:
+    words = _words(text)
+    return bool(words) and words not in [_words(known) for known in (term.source, *term.variants)]
+
+
 class TermList:
     def __init__(self, terms: Sequence[Term] = ()) -> None:
         self.terms = tuple(terms)

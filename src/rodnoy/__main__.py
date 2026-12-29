@@ -14,6 +14,7 @@ from rodnoy.engine import Engine
 
 _PAGE = Path(__file__).parent / "web" / "index.html"
 _CLOSE_SECONDS = 10
+_CSV_FILES = "CSV file (*.csv)"
 
 
 class PageApi:
@@ -26,6 +27,33 @@ class PageApi:
         self.add_dub = app.add_dub
         self.remove_dub = app.remove_dub
         self.save_settings = app.save_settings
+        self.term_list = app.term_list
+        self.save_terms = app.save_terms
+        self.add_variant = app.add_variant
+        self._app = app
+
+    def import_terms(self) -> None:
+        """Ask for a CSV file and add its terms."""
+        chosen = webview.windows[0].create_file_dialog(
+            webview.FileDialog.OPEN, file_types=(_CSV_FILES,)
+        )
+        if chosen is None:
+            return
+        try:
+            text = Path(chosen[0]).read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            raise ValueError("Save the file as “CSV UTF-8” in Excel and import it again") from None
+        self._app.import_terms(text)
+
+    def export_terms(self) -> None:
+        """Ask where to save the Term list as a CSV file."""
+        chosen = webview.windows[0].create_file_dialog(
+            webview.FileDialog.SAVE, save_filename="term-list.csv", file_types=(_CSV_FILES,)
+        )
+        if chosen is not None:
+            file = Path(chosen if isinstance(chosen, str) else chosen[0])
+            # With a byte order mark, without which Excel garbles Cyrillic.
+            file.write_text(self._app.export_terms(), encoding="utf-8-sig", newline="")
 
 
 def main() -> None:

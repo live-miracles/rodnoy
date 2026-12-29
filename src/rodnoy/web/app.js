@@ -1,4 +1,5 @@
-import { byId, call, draw, element, showMessage } from "./dom.js";
+import { byId, call, draw, element, languageOptions, showMessage } from "./dom.js";
+import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
@@ -61,9 +62,8 @@ function phraseRow(phrase, languages) {
       element("span", { className: "note" }, ` ${languages[language]}, ${note}`),
     );
   });
-  const row = element("div", { className: "phrase" }, element("p", {}, phrase.text), ...translations);
-  row.dataset.source = phrase.text;
-  return row;
+  const said = element("p", { className: "said" }, phrase.text);
+  return element("div", { className: "phrase" }, said, ...translations);
 }
 
 function drawTranscript(state) {
@@ -79,11 +79,6 @@ function drawTranscript(state) {
   );
   if (drawn && atEnd) box.scrollTop = box.scrollHeight;
 }
-
-const languageOptions = (languages) =>
-  Object.entries(languages)
-    .sort(([, one], [, other]) => one.localeCompare(other))
-    .map(([code, name]) => element("option", { value: code }, name));
 
 function drawSettings(state, anyRunning) {
   const form = byId("settings-form");
@@ -125,6 +120,7 @@ for (const button of document.querySelectorAll("nav button")) {
       other.classList.toggle("current", other === button);
     for (const screen of document.querySelectorAll(".screen"))
       screen.hidden = screen.id !== button.dataset.screen;
+    if (button.dataset.screen === "terms") showTerms();
   };
 }
 
@@ -141,11 +137,13 @@ async function refresh() {
       ...languageOptions(state.languages).filter((option) => !taken.includes(option.value)),
     ]);
     drawTranscript(state);
+    drawTermLanguages(state);
     drawSettings(state, anyRunning);
   } finally {
     setTimeout(refresh, REFRESH_MS);
   }
 }
 
+watchSelection();
 if (window.pywebview?.api) refresh();
 else addEventListener("pywebviewready", refresh, { once: true });

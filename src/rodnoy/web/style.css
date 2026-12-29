@@ -170,6 +170,49 @@ nav button.current {
   color: var(--quiet);
   font-size: 13px;
 }
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+label.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px;
+}
+th small {
+  font-weight: 400;
+  color: var(--quiet);
+}
+td {
+  padding: 3px;
+}
+td input {
+  width: 100%;
+}
+#variant-bar {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  max-width: 640px;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
 form {
   display: grid;
   gap: 14px;

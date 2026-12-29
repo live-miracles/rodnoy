@@ -9,7 +9,7 @@ export function element(tag, properties = {}, ...children) {
   return node;
 }
 
-let lastDrawn = new Map();
+const lastDrawn = new Map();
 
 /** Redraw a part of the page only if its data has changed, so focus and selection survive. */
 export function draw(id, data, build) {
@@ -36,3 +36,8 @@ export async function call(name, ...values) {
     return { done: false };
   }
 }
+
+export const languageOptions = (languages) =>
+  Object.entries(languages)
+    .sort(([, one], [, other]) => one.localeCompare(other))
+    .map(([code, name]) => element("option", { value: code }, name));

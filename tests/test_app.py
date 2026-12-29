@@ -10,6 +10,7 @@ from rodnoy.app import App
 from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
 from rodnoy.listener import Utterance
 from rodnoy.settings import Settings
+from rodnoy.terms import Term
 
 
 class FakeEngine:
@@ -201,3 +202,52 @@ def test_the_window_shows_the_srt_addresses(app: App) -> None:
 
     assert state["source"]["address"].endswith(":8890?streamid=publish:source")
     assert dub(app)["address"].endswith(":8890?streamid=read:ru")
+
+
+SADHANA = {
+    "source": " sadhana ",
+    "variants": ["sadna", " "],
+    "spellings": {"ru": "садхана", "de": ""},
+    "pronunciations": {},
+}
+
+
+def test_an_edited_term_list_applies_at_once_and_is_kept(
+    engine: FakeEngine, tmp_path: Path
+) -> None:
+    app = App(engine, tmp_path)
+    app.save_terms([SADHANA])
+
+    expected = Term(source="sadhana", variants=("sadna",), spellings={"ru": "садхана"})
+    assert app.terms.terms == (expected,)
+    assert App(engine, tmp_path).terms.terms == (expected,)
+
+
+def test_the_same_term_twice_is_refused(app: App) -> None:
+    with pytest.raises(ValueError, match="twice"):
+        app.save_terms([SADHANA, {**SADHANA, "source": "Sadhana"}])
+
+
+def test_a_misheard_word_becomes_a_variant(app: App) -> None:
+    app.save_terms([SADHANA])
+
+    app.add_variant("sadhana", " sudden ah, ")
+
+    assert app.terms.correct("Your sudden ah.") == "Your sadhana."
+
+
+def test_the_term_itself_is_no_variant(app: App) -> None:
+    app.save_terms([SADHANA])
+
+    app.add_variant("sadhana", "Sadhana")
+
+    assert app.terms.terms[0].variants == ("sadna",)
+
+
+def test_an_imported_list_adds_to_the_terms_and_replaces_the_same_ones(app: App) -> None:
+    app.save_terms([SADHANA, {"source": "Aum"}])
+
+    app.import_terms("term,ru\nSadhana,садхана новая\nMudra,мудра\n")
+
+    assert [term["source"] for term in app.term_list()] == ["Sadhana", "Aum", "Mudra"]
+    assert app.terms.terms[0].spellings == {"ru": "садхана новая"}

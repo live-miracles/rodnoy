@@ -1,7 +1,7 @@
 """What the Operator can do and see: the calls behind the app window."""
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from threading import Lock, Thread
@@ -13,7 +13,9 @@ from rodnoy.languages import LANGUAGES, language_name
 from rodnoy.listener import Utterance
 from rodnoy.mediamtx import SOURCE_PATH, local_address
 from rodnoy.settings import Settings, load_settings, save_settings
-from rodnoy.terms_file import load_terms
+from rodnoy.terms import Term, TermList, is_new_variant
+from rodnoy.terms_csv import read_csv, write_csv
+from rodnoy.terms_file import from_term, load_terms, save_terms, to_term
 
 _KEPT_PHRASES = 200
 
@@ -42,10 +44,11 @@ class App:
     def __init__(self, engine: DubEngine, folder: Path) -> None:
         self._engine = engine
         self._settings_file = folder / "settings.json"
+        self._terms_file = folder / "terms.json"
         self._lock = Lock()
         self._settings = load_settings(self._settings_file)
         # Replaced as a whole when it changes, so the Dubs always read a complete list.
-        self.terms = load_terms(folder / "terms.json")
+        self.terms = load_terms(self._terms_file)
         self._dubs = {language: _DubState() for language in self._settings.dubs}
         self._phrases: dict[int, dict[str, Any]] = {}
         self._error = ""
@@ -125,6 +128,47 @@ class App:
                 raise ValueError("Stop every Dub before changing the settings")
             self._save(_changed(self._settings, changes))
         self._open_port()
+
+    def term_list(self) -> list[dict[str, Any]]:
+        return [from_term(term) for term in self.terms.terms]
+
+    def save_terms(self, entries: Sequence[Mapping[str, Any]]) -> None:
+        """Replace the Term list. The Dubs use it from the next phrase on."""
+        with self._lock:
+            self._keep_terms([to_term(entry) for entry in entries])
+
+    def add_variant(self, source: str, heard: str) -> None:
+        """Teach a term what speech recognition wrote instead of it."""
+        variant = heard.strip(' \t\n.,;:!?…"“”«»()')
+        with self._lock:
+            terms = [
+                replace(term, variants=(*term.variants, variant))
+                if term.source == source and is_new_variant(term, variant)
+                else term
+                for term in self.terms.terms
+            ]
+            self._keep_terms(terms)
+
+    def import_terms(self, text: str) -> None:
+        """Add the terms of a CSV file. A term already in the list is replaced."""
+        imported = {term.source.casefold(): term for term in read_csv(text)}
+        with self._lock:
+            kept = {term.source.casefold(): term for term in self.terms.terms}
+            self._keep_terms(list({**kept, **imported}.values()))
+
+    def export_terms(self) -> str:
+        return write_csv(self.terms.terms)
+
+    def _keep_terms(self, terms: Sequence[Term]) -> None:
+        seen: set[str] = set()
+        for term in terms:
+            if not term.source:
+                raise ValueError("A term needs its spoken form")
+            if term.source.casefold() in seen:
+                raise ValueError(f"“{term.source}” is in the list twice")
+            seen.add(term.source.casefold())
+        self.terms = TermList(terms)
+        save_terms(self._terms_file, self.terms)
 
     def close(self) -> None:
         self._engine.close()
