@@ -4,7 +4,13 @@ version = "0.1.0"
 description = "Local AI dubbing of a live stream: speech recognition, translation and speech synthesis on your own GPU, delivered over SRT."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "faster-whisper>=1.2.1",
+    "numpy>=2.6.0",
+    "nvidia-cublas-cu12>=12.9.2.10 ; sys_platform == 'win32'",
+    "nvidia-cudnn-cu12>=9.29.0.40 ; sys_platform == 'win32'",
+    "pywebview>=6.2.1",
+]
 
 [project.scripts]
 rodnoy = "rodnoy.__main__:main"
@@ -26,6 +32,8 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PTH", "N"]
+# Cyrillic letters that look like Latin ones are not typos here.
+ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ty.src]
 include = ["src", "tests"]
@@ -36,3 +44,7 @@ all = "error"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+# Only resolve to package versions that have a wheel for Windows, which some CUDA releases lack.
+required-environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]

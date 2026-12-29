@@ -1,0 +1,99 @@
+"""Turns the Source into text, phrase by phrase, for every Dub."""
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from itertools import count
+from queue import SimpleQueue
+from threading import Thread
+
+from rodnoy.language_guard import Heard, LanguageGuard
+from rodnoy.phrases import SAMPLE_RATE, WINDOW, Phrase, PhraseCutter
+from rodnoy.recognise import Recogniser, SpeechDetector
+from rodnoy.source import SourceReader
+from rodnoy.terms import TermList
+
+# Goes on counting when another Listener takes over, so a number is never used twice.
+_numbers = count(1)
+
+
+@dataclass(frozen=True)
+class Utterance:
+    """One recognised phrase of the Source."""
+
+    # Counts the phrases, so what a Dub reports can be matched to its phrase.
+    number: int
+    text: str
+    language: str
+    # When the speaker finished it, on this PC's monotonic clock.
+    ended_at: float
+    # How long after that the pause was noticed, and how long Whisper then took.
+    cut_seconds: float
+    recognise_seconds: float
+
+
+class Listener:
+    """Listens on its own threads until closed, calling `on_utterance` for each phrase."""
+
+    def __init__(
+        self,
+        source: SourceReader,
+        recogniser: Recogniser,
+        guard: LanguageGuard,
+        terms: Callable[[], TermList],
+        on_utterance: Callable[[Utterance], None],
+    ) -> None:
+        self._source = source
+        self._recogniser = recogniser
+        self._guard = guard
+        self._terms = terms
+        self._on_utterance = on_utterance
+        self._phrases: SimpleQueue[tuple[Phrase, float, float] | None] = SimpleQueue()
+        # Reading never waits for Whisper, or the Source would lose sound.
+        self._threads = [
+            Thread(target=self._read, name="source", daemon=True),
+            Thread(target=self._recognise, name="whisper", daemon=True),
+        ]
+        for thread in self._threads:
+            thread.start()
+
+    def close(self) -> None:
+        self._source.close()
+        for thread in self._threads:
+            thread.join()
+
+    def _read(self) -> None:
+        detector = SpeechDetector()
+        cutter = PhraseCutter()
+        seconds = 0.0
+        for window in self._source.windows():
+            seconds += WINDOW / SAMPLE_RATE
+            phrase = cutter.feed(window, detector.probability(window))
+            if phrase:
+                now = time.monotonic()
+                self._phrases.put((phrase, now - (seconds - phrase.end), now))
+        self._phrases.put(None)
+
+    def _recognise(self) -> None:
+        while item := self._phrases.get():
+            phrase, ended_at, cut_at = item
+            language = ""
+
+            def allows(heard: Heard) -> bool:
+                nonlocal language
+                language = heard.language
+                return self._guard.allows(heard)
+
+            started = time.monotonic()
+            text = self._recogniser.recognise(phrase.audio, self._terms(), allows)
+            if text:
+                self._on_utterance(
+                    Utterance(
+                        number=next(_numbers),
+                        text=text,
+                        language=language,
+                        ended_at=ended_at,
+                        cut_seconds=cut_at - ended_at,
+                        recognise_seconds=time.monotonic() - started,
+                    )
+                )
