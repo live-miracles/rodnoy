@@ -504,38 +504,37 @@ nav button.current {
 #dub-list {
   display: contents;
 }
-.source-side {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px;
-}
-#source-state,
-#test-file {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-#test-file {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
 .parts {
   display: contents;
 }
-.listen input {
+/* A long name gives way to the buttons beside it. */
+.name {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.listen {
+  flex: none;
+  margin-left: auto;
+}
+.listen input {
+  width: 72px;
+  min-height: 0;
   padding: 0;
   accent-color: var(--accent);
 }
-#test-file .row {
-  justify-content: space-between;
-  min-height: 34px;
+button.quiet.on {
+  color: var(--accent);
 }
-#test-file p {
-  margin: 0;
+button.waiting svg {
+  animation: wait 1.2s ease-in-out infinite;
+}
+@keyframes wait {
+  50% {
+    opacity: 0.3;
+  }
 }
 #add-dub {
   flex: none;
@@ -548,31 +547,41 @@ nav button.current {
 #add-dub option {
   color: var(--text);
 }
+.source-side,
 .dub {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 6px;
+  padding: 10px 12px;
 }
+.source-side p,
 .dub p {
   margin: 0;
 }
-.dub .row > :last-child {
-  margin-left: auto;
-}
 .dub select {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 }
-.delay {
+.row .status {
+  align-self: center;
+  white-space: nowrap;
+}
+/* Cut at its start, as the end tells one Dub from another. */
+.name.address {
+  direction: rtl;
+  text-align: left;
+}
+.dub .delay {
+  margin-left: auto;
   color: var(--quiet);
   font-size: 13px;
 }
 .delay strong {
-  margin-right: 6px;
+  margin-right: 4px;
   color: var(--text);
   font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  font-size: 30px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -582,15 +591,6 @@ nav button.current {
   font: 12px/1.6 var(--mono);
   overflow-wrap: anywhere;
   user-select: text;
-}
-p.address {
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--raised);
-}
-.dub > button {
-  align-self: end;
-  min-height: 28px;
 }
 .transcript-panel {
   display: flex;

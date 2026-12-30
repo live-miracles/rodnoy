@@ -21,8 +21,8 @@ class Settings:
     # The name of the sound device the Operator listens on; empty while none is chosen.
     headphones: str = ""
     # How loud the Operator hears each, in percent.
-    source_volume: int = 100
-    dub_volume: int = 100
+    source_volume: int = 50
+    dub_volume: int = 50
     # The Voice of each Dub, by Target language; empty while none is chosen.
     dubs: dict[str, str] = field(default_factory=lambda: {"ru": "ru_RU-dmitri-medium"})
 

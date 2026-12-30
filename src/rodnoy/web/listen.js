@@ -117,17 +117,20 @@ const gathered = (connection) =>
 function listenRow(kind, path, url, name) {
   const sound = heard[kind];
   const active = sound.path === path;
-  const button = iconButton("headphones", `${active ? "Stop listening" : "Listen"} to ${name}`, {
-    className: active ? "main" : "",
+  const waiting = active && !sound.connected;
+  const label = `${active ? "Stop listening" : "Listen"} to ${name}`;
+  const button = iconButton("headphones", waiting ? `${label}, waiting for sound…` : label, {
+    className: active ? `quiet on ${waiting ? "waiting" : ""}` : "quiet",
     ariaPressed: String(active),
     onclick: () => (active ? stop(sound) : listen(sound, path, url)),
   });
+  if (!active) return [button];
   const volume = element("input", {
     type: "range",
     className: `volume-${kind}`,
     min: 0,
     max: 100,
-    ariaLabel: `Volume of ${name}`,
+    title: `Volume of ${name}`,
     oninput: () => {
       sound.audio.volume = volume.value / 100;
       // Every Dub shows the same volume.
@@ -136,13 +139,7 @@ function listenRow(kind, path, url, name) {
     onchange: () => call("set_volume", kind, Number(volume.value)),
   });
   volume.value = Math.round(sound.audio.volume * 100);
-  return [
-    button,
-    volume,
-    active && !sound.connected
-      ? element("span", { className: "hint" }, "Waiting for sound…")
-      : null,
-  ].filter((part) => part !== null);
+  return [volume, button];
 }
 
 function drawRow(kind, path, url, name, possible) {
