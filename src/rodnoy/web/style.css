@@ -738,8 +738,12 @@ label.inline {
 #appearance,
 #settings-form {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   padding: 20px;
+}
+#settings-form > :is(.check, .main, .hint) {
+  grid-column: 1 / -1;
 }
 #appearance {
   margin-bottom: 16px;
@@ -801,6 +805,25 @@ input[type="checkbox"]:checked::after {
 }
 #settings-form p {
   margin: 0;
+}
+.source-card {
+  margin-top: 16px;
+  padding: 20px;
+}
+.source-card h2 {
+  margin-bottom: 8px;
+}
+.source-card p {
+  margin: 12px 0 0;
+}
+.detail {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
 }
 
 @media (max-width: 900px) {

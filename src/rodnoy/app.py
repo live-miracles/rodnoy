@@ -84,7 +84,9 @@ class App:
 
     def state(self) -> dict[str, Any]:
         """Everything the window shows."""
-        server = f"srt://{local_address()}:{self._settings.srt_port}?streamid="
+        host, port = local_address(), self._settings.srt_port
+        server = f"srt://{host}:{port}?streamid="
+        source_id = f"publish:{SOURCE_PATH}"
         with self._lock:
             return {
                 "problems": [
@@ -94,7 +96,10 @@ class App:
                 ],
                 "source": {
                     "live": self._engine.source_is_live(),
-                    "address": f"{server}publish:{SOURCE_PATH}",
+                    "address": f"{server}{source_id}",
+                    "host": host,
+                    "port": port,
+                    "stream_id": source_id,
                 },
                 "dubs": [
                     {

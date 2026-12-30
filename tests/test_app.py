@@ -287,6 +287,7 @@ def test_the_window_shows_the_srt_addresses(app: App) -> None:
     state = app.state()
 
     assert state["source"]["address"].endswith(":8890?streamid=publish:source")
+    assert (state["source"]["port"], state["source"]["stream_id"]) == (8890, "publish:source")
     assert dub(app)["address"].endswith(":8890?streamid=read:ru")
 
 

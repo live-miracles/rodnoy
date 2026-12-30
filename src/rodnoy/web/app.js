@@ -1,4 +1,13 @@
-import { byId, call, draw, element, iconButton, languageOptions } from "./dom.js";
+import {
+  byId,
+  call,
+  draw,
+  element,
+  iconButton,
+  languageOptions,
+  setIcon,
+  showMessage,
+} from "./dom.js";
 import {
   downloadedLanguages,
   drawVoices,
@@ -159,6 +168,39 @@ function drawTheme(theme) {
   byId("theme").value = theme;
 }
 
+function detailRow([label, value]) {
+  const copy = iconButton("copy", `Copy ${label}`, {
+    className: "quiet",
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(value);
+      } catch {
+        return showMessage(`Could not copy. Select the ${label} and press Ctrl+C.`);
+      }
+      setIcon(copy, "check", "Copied");
+      setTimeout(() => setIcon(copy, "copy", `Copy ${label}`), 1500);
+    },
+  });
+  return element(
+    "div",
+    { className: "detail" },
+    element("span", {}, label),
+    element("span", { className: "address" }, value),
+    copy,
+  );
+}
+
+/** What to fill in where the Source is sent from. */
+function drawSourceDetails({ host, port, stream_id, address }) {
+  const details = [
+    ["Host", host],
+    ["Port", String(port)],
+    ["Stream ID", stream_id],
+    ["Full URL", address],
+  ];
+  draw("source-details", details, (rows) => rows.map(detailRow));
+}
+
 function drawSettings(state, anyRunning) {
   const form = byId("settings-form");
   if (!settingsFilled) {
@@ -248,6 +290,7 @@ async function refresh() {
       problems.map((problem) => element("p", {}, problem)),
     );
     drawSource(state.source, anyRunning);
+    drawSourceDetails(state.source);
     drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);

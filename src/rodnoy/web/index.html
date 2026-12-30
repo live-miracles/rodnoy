@@ -130,16 +130,21 @@
         </div>
         <form id="settings-form" class="card">
           <label>Source language <select name="source_language"></select></label>
+          <label>SRT port <input name="srt_port" type="number" min="1" max="65535" required /></label>
           <label class="check">
             <input type="checkbox" name="translate_others" />
             Also translate other languages, once spoken for several seconds
           </label>
           <label>Ollama address <input name="ollama_url" type="url" required /></label>
           <label>Translation model <input name="ollama_model" required /></label>
-          <label>SRT port <input name="srt_port" type="number" min="1" max="65535" required /></label>
           <button type="submit" class="main">Save</button>
           <p class="hint" id="settings-hint">Stop every Dub to change the settings.</p>
         </form>
+        <section class="card source-card">
+          <h2>SRT input for the Source</h2>
+          <div id="source-details"></div>
+          <p class="hint">Send from vMix or an encoder as SRT caller, with no passphrase.</p>
+        </section>
       </div>
     </main>
     <script type="module" src="app.js"></script>
