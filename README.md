@@ -46,6 +46,8 @@ git config core.hooksPath .githooks   # format, lint and type check before each 
 uv run rodnoy                         # its Setup screen gets the other parts
 ```
 
+While working on it, run `.\dev` instead. A saved page file (`web/`) reloads the page, and Dubs carry on; a saved Python file restarts rodnoy. Ctrl+C ends it.
+
 | Task | Command |
 |---|---|
 | Format | `uv run ruff format` |

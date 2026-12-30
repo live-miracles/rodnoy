@@ -114,8 +114,20 @@ def main() -> None:
         min_size=(760, 480),
         background_color=_background(app.theme()),
     )
+    if "RODNOY_DEV" in os.environ:
+        Thread(target=_reload_on_change, daemon=True).start()
     webview.start(icon=str(_ICON))
     _finish(app.close)
+
+
+def _reload_on_change() -> None:
+    """In development: load the page again when one of its files is saved."""
+    # A development dependency, which installed copies do not have.
+    from watchfiles import watch
+
+    for _ in watch(_PAGE.parent):
+        for window in webview.windows:
+            window.run_js("location.reload()")
 
 
 def _background(theme: str) -> str:
