@@ -27,7 +27,7 @@ class Programs:
     """Makes everything that needs the GPU or another program. Tests replace it."""
 
     def mediamtx(self, srt_port: int) -> MediaMtx:
-        return MediaMtx(paths.MEDIAMTX, paths.HOME, srt_port)
+        return MediaMtx(paths.MEDIAMTX, paths.FFMPEG, paths.HOME, srt_port)
 
     def source(self, url: str) -> SourceReader:
         return SourceReader(paths.FFMPEG, url)
@@ -182,6 +182,11 @@ class Engine:
     def source_is_live(self) -> bool:
         source = self._source
         return source is not None and source.connected
+
+    def listen_url(self, path: str) -> str:
+        """Where the window can hear the Source or a Dub, or nothing while the port is closed."""
+        mediamtx = self._mediamtx
+        return mediamtx.listen_url(path) if mediamtx else ""
 
     def dub_is_live(self, language: str) -> bool:
         dub = self._dubs.get(language)

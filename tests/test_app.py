@@ -64,6 +64,9 @@ class FakeEngine:
     def file_error(self) -> str:
         return ""
 
+    def listen_url(self, path: str) -> str:
+        return f"http://listen/{path}"
+
     def close(self) -> None:
         pass
 
@@ -304,6 +307,33 @@ def test_the_window_shows_the_srt_addresses(app: App) -> None:
     assert state["source"]["address"].endswith(":8890?streamid=publish:source")
     assert (state["source"]["port"], state["source"]["stream_id"]) == (8890, "publish:source")
     assert dub(app)["address"].endswith(":8890?streamid=read:ru")
+
+
+def test_the_source_and_each_dub_can_be_listened_to(app: App) -> None:
+    assert app.state()["source"]["listen"] == "http://listen/source"
+    assert dub(app)["listen"] == "http://listen/ru"
+
+
+def test_headphones_and_volumes_can_change_while_a_dub_runs_and_are_kept(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    app = open_app(engine, site, tmp_path)
+    assert app.state()["settings"]["headphones"] == ""
+    start(app)
+
+    app.choose_headphones("Headphones (USB)")
+    app.set_volume("source", 20)
+    app.set_volume("dub", 80)
+
+    settings = open_app(engine, site, tmp_path).state()["settings"]
+    assert settings["headphones"] == "Headphones (USB)"
+    assert (settings["source_volume"], settings["dub_volume"]) == (20, 80)
+
+
+@pytest.mark.parametrize(("of", "percent"), [("source", 101), ("source", -1), ("vMix", 50)])
+def test_a_wrong_volume_is_refused(app: App, of: str, percent: int) -> None:
+    with pytest.raises(ValueError):
+        app.set_volume(of, percent)
 
 
 def test_a_chosen_file_is_played_and_stopped(app: App, engine: FakeEngine, tmp_path: Path) -> None:

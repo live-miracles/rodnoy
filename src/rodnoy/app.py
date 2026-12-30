@@ -35,6 +35,7 @@ class DubEngine(Protocol):
     def file_is_playing(self) -> bool: ...
     def file_error(self) -> str: ...
     def dub_is_live(self, language: str) -> bool: ...
+    def listen_url(self, path: str) -> str: ...
     def close(self) -> None: ...
 
 
@@ -106,6 +107,7 @@ class App:
                     "host": host,
                     "port": port,
                     "stream_id": source_id,
+                    "listen": self._engine.listen_url(SOURCE_PATH),
                 },
                 "file": {
                     "name": self._file.name if self._file else "",
@@ -119,6 +121,7 @@ class App:
                         "voice": self._settings.dubs[language],
                         "live": self._engine.dub_is_live(language),
                         "address": f"{server}read:{language}",
+                        "listen": self._engine.listen_url(language),
                         **asdict(dub),
                     }
                     for language, dub in self._dubs.items()
@@ -263,6 +266,24 @@ class App:
             raise ValueError(f"Rodnoy has no {theme} theme")
         with self._lock:
             self._save(replace(self._settings, theme=theme))
+
+    def choose_headphones(self, name: str) -> None:
+        """Choose the sound device to listen on, which may be done while Dubs run."""
+        with self._lock:
+            self._save(replace(self._settings, headphones=name))
+
+    def set_volume(self, of: str, percent: int) -> None:
+        """Set how loud the Operator hears the `source` or the `dub`."""
+        if not 0 <= percent <= 100:
+            raise ValueError("The volume goes from 0 to 100")
+        with self._lock:
+            match of:
+                case "source":
+                    self._save(replace(self._settings, source_volume=percent))
+                case "dub":
+                    self._save(replace(self._settings, dub_volume=percent))
+                case _:
+                    raise ValueError(f"{of} has no volume")
 
     def theme(self) -> str:
         return self._settings.theme

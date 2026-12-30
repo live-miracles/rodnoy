@@ -5,10 +5,12 @@ import os
 import subprocess
 import sys
 from collections.abc import Callable
+from importlib import import_module
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from threading import Thread
 from typing import Any
+from urllib.parse import urlsplit
 
 import webview
 
@@ -53,6 +55,8 @@ class PageApi:
         self.save_terms = app.save_terms
         self.add_variant = app.add_variant
         self.choose_theme = app.choose_theme
+        self.choose_headphones = app.choose_headphones
+        self.set_volume = app.set_volume
         self._app = app
         self._setup = setup
         self._updater = updater
@@ -121,7 +125,9 @@ def main() -> None:
     if "RODNOY_UV" in os.environ:
         # Only when installed: the launcher sets this, and a repository updates with git.
         Thread(target=updater.check, daemon=True).start()
-    webview.create_window(
+    # Without this the window cannot reach MediaMTX on this same PC over WebRTC.
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--allow-loopback-in-peer-connection"
+    window = webview.create_window(
         f"rodnoy {__version__}",
         str(_PAGE),
         js_api=PageApi(app, setup, updater),
@@ -130,6 +136,8 @@ def main() -> None:
         min_size=(760, 480),
         background_color=_background(app.theme()),
     )
+    assert window
+    window.events.loaded += lambda: _allow_device_names(window)
     if "RODNOY_DEV" in os.environ:
         Thread(target=_reload_on_change, daemon=True).start()
     webview.start(icon=str(_ICON))
@@ -143,6 +151,33 @@ def _claim_taskbar_button() -> None:
 
         # The installer gives its shortcut the same ID.
         ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID("rodnoy")
+
+
+def _allow_device_names(window: webview.Window) -> None:
+    """Let the page see the names of the sound devices, to choose headphones among them.
+
+    Browsers tie these to the permission for the microphone, which rodnoy never opens.
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        # .NET, which has no types for the checker; pywebview has loaded it.
+        core = import_module("Microsoft.Web.WebView2.Core")
+        system = import_module("System")
+        form: Any = window.native
+        page = urlsplit(window.get_current_url() or "")
+
+        def allow() -> None:
+            form.browser.webview.CoreWebView2.Profile.SetPermissionStateAsync(
+                core.CoreWebView2PermissionKind.Microphone,
+                f"{page.scheme}://{page.netloc}",
+                core.CoreWebView2PermissionState.Allow,
+            )
+
+        form.Invoke(system.Action(allow))
+    except Exception:
+        # Dubs do not need it; only listening does.
+        logging.getLogger(__name__).exception("The names of the sound devices are not available")
 
 
 def _reload_on_change() -> None:

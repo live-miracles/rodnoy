@@ -1,5 +1,6 @@
 """What happens around the start of ffmpeg and MediaMTX, with small Python programs instead."""
 
+import json
 import subprocess
 import sys
 import time
@@ -98,7 +99,7 @@ def test_mediamtx_is_tried_again_until_it_starts(
     monkeypatch.setattr(mediamtx, "_RESTART_SECONDS", 0.01)
     says_ready = "import time; print('[SRT] started', flush=True); time.sleep(60)"
     launcher = launch(monkeypatch, [sys.executable, "-c", says_ready])
-    server = MediaMtx(Path("mediamtx"), tmp_path, 8890)
+    server = MediaMtx(Path("mediamtx"), Path("ffmpeg"), tmp_path, 8890)
 
     launcher.failures_left = 2
     launcher.started[0].kill()
@@ -106,6 +107,20 @@ def test_mediamtx_is_tried_again_until_it_starts(
     server.close()
 
     assert launcher.started[1].poll() is not None
+
+
+def test_listening_is_only_possible_on_this_pc(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    says_ready = "import time; print('[SRT] started', flush=True); time.sleep(60)"
+    launch(monkeypatch, [sys.executable, "-c", says_ready])
+    server = MediaMtx(Path("mediamtx"), Path("ffmpeg"), tmp_path, 8890)
+    server.close()
+
+    config = json.loads((tmp_path / "mediamtx.json").read_text(encoding="utf-8"))
+    assert server.listen_url("ru") == f"http://{config['webrtcAddress']}/listen-ru/whep"
+    assert config["webrtcAddress"].startswith("127.0.0.1:")
+    assert config["webrtcLocalUDPAddress"].startswith("127.0.0.1:")
 
 
 def test_a_file_that_stops_by_itself_says_why(

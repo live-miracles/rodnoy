@@ -23,7 +23,11 @@
 
     <main id="dubs" class="screen">
       <section id="dub-side">
-        <div id="file-input" class="card"></div>
+        <article class="card source-input">
+          <div id="source-state"></div>
+          <div id="listen-source" class="row listen" hidden></div>
+          <div id="file-input"></div>
+        </article>
         <div id="dub-list"></div>
         <select id="add-dub" aria-label="Add a Dub"></select>
       </section>
@@ -128,6 +132,7 @@
               <option value="light">Light</option>
             </select>
           </label>
+          <label>Headphones to listen on <select id="headphones"></select></label>
         </div>
         <form id="settings-form" class="card">
           <label>Source language <select name="source_language"></select></label>

@@ -20,6 +20,7 @@ import {
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 import { doll } from "./doll.js";
+import { drawListening, hearsSource } from "./listen.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
@@ -58,7 +59,7 @@ function fileCard({ name, playing, error }) {
     },
   });
   return [
-    element("div", { className: "row" }, element("h2", {}, "Test file"), name ? button : null),
+    element("div", { className: "row" }, element("h3", {}, "Test file"), name ? button : null),
     element(
       "p",
       { className: "hint" },
@@ -67,6 +68,19 @@ function fileCard({ name, playing, error }) {
     error ? element("p", { className: "error" }, error) : null,
     choose,
   ].filter((part) => part !== null);
+}
+
+/** The Source is only looked at while a Dub runs or the Operator listens. */
+function sourceState([live, anyRunning]) {
+  const [text, light] = live
+    ? ["Live", "live"]
+    : anyRunning
+      ? ["No Source", "wait"]
+      : ["Checked once a Dub runs or you listen", ""];
+  return [
+    element("h2", {}, "Source"),
+    element("p", { className: `status ${light}` }, element("span", { className: "light" }), text),
+  ];
 }
 
 function drawSource(source, anyRunning) {
@@ -320,13 +334,20 @@ async function refresh() {
     );
     drawSource(state.source, anyRunning);
     drawSourceDetails(state.source);
+    draw("source-state", [state.source.live || hearsSource(), anyRunning], sourceState);
     draw("file-input", state.file, fileCard);
     drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);
     draw("dub-list", taken, () =>
       taken.map((language) =>
-        element("article", { id: `dub-${language}`, className: "dub card" }),
+        element(
+          "article",
+          { className: "dub card" },
+          element("div", { id: `dub-${language}`, className: "parts" }),
+          // Apart, or each phrase would redraw the volume while it is being moved.
+          element("div", { id: `listen-${language}`, className: "row listen" }),
+        ),
       ),
     );
     // Each on its own, so a Dub that speaks does not close another's open list of Voices.
@@ -334,6 +355,7 @@ async function refresh() {
       const installed = installedVoices(dub.language).length;
       draw(`dub-${dub.language}`, [dub, installed], () => dubCard(dub));
     }
+    await drawListening(state);
     const downloaded = downloadedLanguages();
     draw("add-dub", [taken, downloaded], () => [
       element("option", { value: "" }, "Add a Dub…"),

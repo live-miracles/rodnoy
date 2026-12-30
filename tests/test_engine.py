@@ -32,6 +32,10 @@ class FakeMediaMtx(MediaMtx):
         self.closed = False
 
     @override
+    def listen_url(self, path: str) -> str:
+        return f"http://{self.srt_port}/{path}"
+
+    @override
     def close(self) -> None:
         self.closed = True
 
@@ -409,6 +413,15 @@ def test_only_another_port_restarts_the_srt_server(show: Show) -> None:
         (8890, True),
         (9000, False),
     ]
+
+
+def test_listening_follows_the_server_to_another_port(show: Show) -> None:
+    assert show.engine.listen_url("ru") == ""
+
+    show.engine.open(8890)
+    show.engine.open(9000)
+
+    assert show.engine.listen_url("ru") == "http://9000/ru"
 
 
 def test_a_file_is_sent_as_the_source(show: Show) -> None:

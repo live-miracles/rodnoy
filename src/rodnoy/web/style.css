@@ -500,12 +500,31 @@ nav button.current {
 #dub-list {
   display: contents;
 }
-#file-input {
+.source-input {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   padding: 14px;
+}
+#source-state,
+#file-input {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#file-input {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.parts {
+  display: contents;
+}
+.listen input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  accent-color: var(--accent);
 }
 #file-input .row {
   justify-content: space-between;
