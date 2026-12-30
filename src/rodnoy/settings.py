@@ -23,10 +23,15 @@ class Settings:
 
 
 def load_settings(path: Path) -> Settings:
-    """The saved settings; whatever is missing or has the wrong type keeps its default."""
+    """The saved settings; whatever is missing or has the wrong type keeps its default.
+
+    Raises ValueError if the file holds no settings at all.
+    """
     saved = read_json(path)
-    if not isinstance(saved, dict):
+    if saved is None:
         return Settings()
+    if not isinstance(saved, dict):
+        raise ValueError(f"{path.name} holds no settings")
     defaults = asdict(Settings())
     known = {
         setting.name: saved[setting.name]

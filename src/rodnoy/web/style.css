@@ -299,12 +299,14 @@ nav button.current {
   color: var(--wait);
   font-size: 12px;
 }
+#problems p,
 #message,
 #update {
   margin: 0;
   padding: 10px 16px;
   border-bottom: 1px solid var(--line);
 }
+#problems p,
 #message {
   background: var(--bad-soft);
   color: var(--bad);

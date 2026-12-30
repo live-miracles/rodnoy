@@ -9,8 +9,16 @@ from rodnoy.terms import Term, TermList
 
 
 def load_terms(path: Path) -> TermList:
+    """The saved Term list. Raises ValueError if the file holds anything else."""
     saved = read_json(path)
-    return TermList([to_term(entry) for entry in saved] if isinstance(saved, list) else ())
+    if saved is None:
+        return TermList()
+    if not isinstance(saved, list):
+        raise ValueError(f"{path.name} holds no Term list")
+    try:
+        return TermList([to_term(entry) for entry in saved])
+    except (AttributeError, KeyError, TypeError) as error:
+        raise ValueError(f"{path.name} holds no Term list") from error
 
 
 def save_terms(path: Path, terms: TermList) -> None:

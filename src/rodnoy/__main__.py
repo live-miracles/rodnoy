@@ -14,7 +14,7 @@ import webview
 from rodnoy import __version__, paths, single_instance
 from rodnoy.app import App
 from rodnoy.download import download
-from rodnoy.engine import Engine
+from rodnoy.engine import Engine, Programs
 from rodnoy.parts import all_parts
 from rodnoy.setup import Setup
 from rodnoy.update import LATEST_RELEASE, Updater
@@ -91,6 +91,7 @@ def main() -> None:
         return
     _log_to(paths.HOME / "rodnoy.log")
     engine = Engine(
+        Programs(),
         lambda: app.terms,
         lambda utterance: app.on_utterance(utterance),
         lambda language, event: app.on_dub(language, event),

@@ -66,8 +66,13 @@ class MediaMtx:
             with self._lock:
                 if self._closed.is_set():
                     return
-                _log.warning("MediaMTX had stopped and was started again")
-                self._process = self._start()
+                try:
+                    self._process = self._start()
+                except OSError:
+                    # The old process has still ended, so this tries again in a moment.
+                    _log.exception("MediaMTX had stopped and could not be started again")
+                else:
+                    _log.warning("MediaMTX had stopped and was started again")
 
     def _wait_until_listening(self) -> None:
         deadline = time.monotonic() + _START_SECONDS

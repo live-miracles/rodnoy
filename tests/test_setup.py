@@ -38,6 +38,8 @@ class FakeOllama:
 
     def __init__(self) -> None:
         self.models: list[str] = []
+        # Sent instead of the models.
+        self.tags: dict[str, Any] | None = None
         self.pull_lines: list[dict[str, object]] = [
             {"status": "pulling", "digest": "a", "total": 100, "completed": 60},
             {"status": "success"},
@@ -46,7 +48,8 @@ class FakeOllama:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
-                self._answer([{"models": [{"name": name} for name in fake.models]}])
+                tags = {"models": [{"name": name} for name in fake.models]}
+                self._answer([tags if fake.tags is None else fake.tags])
 
             def do_POST(self) -> None:
                 size = int(self.headers["Content-Length"])
@@ -187,3 +190,42 @@ def test_a_pull_that_fails_says_why(ollama: FakeOllama) -> None:
 
     wait_until(lambda: setup.state()["ollama"]["error"] == "no such model")
     assert setup.state()["ollama"]["status"] == "no model"
+
+
+def test_a_mistyped_port_is_shown_as_unreachable() -> None:
+    setup = make_setup({}, "http://127.0.0.1:abc")
+
+    setup.check_ollama()
+
+    assert setup.state()["ollama"]["status"] == "unreachable"
+
+
+@pytest.mark.parametrize("tags", [{}, {"models": None}, {"models": [{}]}])
+def test_an_answer_that_is_not_ollamas_is_shown_as_unreachable(
+    ollama: FakeOllama, tags: dict[str, Any]
+) -> None:
+    ollama.tags = tags
+    setup = make_setup({}, ollama.url)
+
+    setup.check_ollama()
+
+    assert setup.state()["ollama"]["status"] == "unreachable"
+
+
+def test_a_garbled_pull_can_be_tried_again(ollama: FakeOllama) -> None:
+    ollama.pull_lines = [{"digest": "a", "total": 100, "completed": None}]
+    setup = make_setup({}, ollama.url)
+
+    setup.pull_model()
+
+    wait_until(lambda: setup.state()["ollama"]["error"] != "")
+    assert setup.state()["ollama"]["status"] == "no model"
+
+
+def test_a_pull_that_stops_early_says_so(ollama: FakeOllama) -> None:
+    ollama.pull_lines = [{"status": "pulling", "digest": "a", "total": 100, "completed": 60}]
+    setup = make_setup({}, ollama.url)
+
+    setup.pull_model()
+
+    wait_until(lambda: setup.state()["ollama"]["error"] == "The download broke off")

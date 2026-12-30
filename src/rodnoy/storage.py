@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 _log = logging.getLogger(__name__)
@@ -18,10 +19,13 @@ def read_json(path: Path) -> object:
     return content
 
 
-def set_aside_if_broken(path: Path) -> bool:
-    """Rename a file that holds no JSON, so rodnoy can start and nothing in it is lost."""
+def set_aside_if_broken(path: Path, load: Callable[[Path], object]) -> bool:
+    """Rename a file that `load` refuses with ValueError.
+
+    So rodnoy can start, and nothing in the file is lost.
+    """
     try:
-        read_json(path)
+        load(path)
     except ValueError:
         _log.exception("%s is damaged", path)
         path.replace(path.with_name(path.name + ".broken"))

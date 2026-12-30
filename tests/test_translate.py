@@ -1,10 +1,8 @@
-import json
 from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
-from typing import Any, override
+from typing import Any
 
 import pytest
+from fake_ollama import FakeOllama
 
 from rodnoy.terms import Term, TermList
 from rodnoy.translate import TranslationError, Translator
@@ -12,43 +10,11 @@ from rodnoy.translate import TranslationError, Translator
 TERMS = TermList((Term(source="sadhana", spellings={"ru": "садхана"}),))
 
 
-class FakeOllama:
-    """Answers /api/chat with the next of its replies and keeps what it was asked."""
-
-    def __init__(self) -> None:
-        self.replies: list[str] = []
-        self.status = 200
-        self.breaks_after: int | None = None
-        self.requests: list[dict[str, Any]] = []
-        fake = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:
-                size = int(self.headers["Content-Length"])
-                fake.requests.append(json.loads(self.rfile.read(size)))
-                content = fake.replies.pop(0) if fake.replies else ""
-                body = json.dumps({"message": {"role": "assistant", "content": content}}).encode()
-                failed = fake.breaks_after is not None and len(fake.requests) > fake.breaks_after
-                self.send_response(fake.status)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body[: len(body) // 2] if failed else body)
-
-            @override
-            def log_message(self, format: str, *args: object) -> None:
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_port}"
-        Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
-
-
 @pytest.fixture
 def ollama() -> Iterator[FakeOllama]:
     fake = FakeOllama()
     yield fake
-    fake.server.shutdown()
-    fake.server.server_close()
+    fake.close()
 
 
 def prompt_of(request: dict[str, Any]) -> str:
@@ -151,3 +117,10 @@ def test_a_second_try_that_fails_keeps_the_first_translation(ollama: FakeOllama)
     text = Translator(ollama.url, "m", "en", "ru").translate("Your sadhana.", TERMS)
 
     assert text == "Ваша практика."
+
+
+def test_an_answer_without_a_translation_is_an_error(ollama: FakeOllama) -> None:
+    ollama.body = b"{}"
+
+    with pytest.raises(TranslationError):
+        Translator(ollama.url, "m", "en", "ru").translate("Hello.", TERMS)

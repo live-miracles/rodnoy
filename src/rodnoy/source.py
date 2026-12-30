@@ -48,9 +48,12 @@ class SourceReader:
         self._process = process = processes.start(self._command, stdout=subprocess.PIPE)
         assert process.stdout
         try:
-            while len(data := process.stdout.read(_WINDOW_BYTES)) == _WINDOW_BYTES:
-                if self._closed.is_set():
-                    return
+            # Asked before each read: `close` may have come while this ffmpeg started, too early
+            # to end it, and a read would then wait for the Source.
+            while (
+                not self._closed.is_set()
+                and len(data := process.stdout.read(_WINDOW_BYTES)) == _WINDOW_BYTES
+            ):
                 self.connected = True
                 yield np.frombuffer(data, dtype=np.float32)
         finally:

@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote
 
+from rodnoy.download import has_checksum
+
 
 class Download(Protocol):
     def __call__(
@@ -21,6 +23,9 @@ class VoiceStore:
             voice["key"]: voice for voice in catalogue["voices"]
         }
         self._download = download
+        # By checksum, so a Voice that a new release pins anew is downloaded again (ADR 0002).
+        # Looked up only once, because that reads the whole files.
+        self._installed = {key for key in self._voices if self._is_pinned(key)}
 
     def all(self) -> list[dict[str, Any]]:
         """Every Voice, for the Languages screen."""
@@ -39,7 +44,7 @@ class VoiceStore:
         return key in self._voices
 
     def is_installed(self, key: str) -> bool:
-        return self._model(key).exists()
+        return key in self._installed
 
     def language_of(self, key: str) -> str | None:
         return str(self._voices[key]["language"]) if key in self._voices else None
@@ -51,10 +56,15 @@ class VoiceStore:
         voice = self._voices[key]
         model = self._model(key)
         url = self._url(voice["model"])
-        settings = model.with_name(model.name + ".json")
-        # The settings first, so a Voice with a model is complete.
-        self._download(f"{url}.json", voice["settings_sha256"], settings, lambda _: None)
+        self._download(f"{url}.json", voice["settings_sha256"], _settings_of(model), lambda _: None)
         self._download(url, voice["model_sha256"], model, on_progress)
+        self._installed.add(key)
+
+    def _is_pinned(self, key: str) -> bool:
+        voice, model = self._voices[key], self._model(key)
+        return has_checksum(_settings_of(model), voice["settings_sha256"]) and has_checksum(
+            model, voice["model_sha256"]
+        )
 
     def _model(self, key: str) -> Path:
         return self._folder / f"{key}.onnx"
@@ -66,6 +76,10 @@ class VoiceStore:
 
     def _url(self, path: str) -> str:
         return f"{self._base}/{quote(path)}"
+
+
+def _settings_of(model: Path) -> Path:
+    return model.with_name(model.name + ".json")
 
 
 def load_catalogue() -> dict[str, Any]:

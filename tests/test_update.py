@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from typing import Any, override
 
 import pytest
@@ -21,6 +21,8 @@ class FakeGitHub:
         self.version = "1.10.0"
         self.checksum = sha256(INSTALLER).hexdigest()
         self.downloads = 0
+        self.may_send = Event()
+        self.may_send.set()
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -31,6 +33,7 @@ class FakeGitHub:
                     self.wfile.write(json.dumps(fake.release()).encode())
                 else:
                     fake.downloads += 1
+                    fake.may_send.wait(5)
                     self.wfile.write(INSTALLER)
 
             @override
@@ -183,3 +186,20 @@ def test_an_update_is_never_downloaded_while_a_dub_runs(
     with pytest.raises(ValueError, match="Stop every Dub"):
         update.download()
     assert github.downloads == 0
+
+
+def test_a_dub_that_starts_stops_the_download(github: FakeGitHub, pc: Pc, tmp_path: Path) -> None:
+    update = updater(github, pc, tmp_path)
+    update.check()
+    github.may_send.clear()
+    update.download()
+    wait_until(lambda: github.downloads == 1)
+
+    pc.dubs_run = True
+    github.may_send.set()
+    wait_until(lambda: "Dub" in update.state()["error"])
+    assert update.state()["status"] == "available"
+
+    pc.dubs_run = False
+    update.download()
+    wait_until(lambda: update.state()["status"] == "downloaded")

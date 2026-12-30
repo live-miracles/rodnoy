@@ -1,11 +1,10 @@
-import { byId, call, draw, element, languageOptions, showMessage } from "./dom.js";
+import { byId, call, draw, element, languageOptions } from "./dom.js";
 import { drawVoices, hasVoice, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
-let shownError = "";
 
 function drawSource(source, anyRunning) {
   const light = document.querySelector("#source .light");
@@ -32,9 +31,7 @@ function dubCard(dub) {
     disabled: dub.status === "starting" || dub.status === "stopping",
     onclick: () => call(stopped ? "start" : "stop", dub.language),
   });
-  return element(
-    "article",
-    { className: "dub card" },
+  return [
     element("div", { className: "row" }, element("h2", {}, dub.name), button),
     element("p", { className: `status ${light}` }, element("span", { className: "light" }), text),
     dub.error ? element("p", { className: "error" }, dub.error) : null,
@@ -55,7 +52,7 @@ function dubCard(dub) {
           onclick: () => call("remove_dub", dub.language),
         })
       : null,
-  );
+  ].filter((part) => part !== null);
 }
 
 function voiceChoice(dub, stopped) {
@@ -203,12 +200,22 @@ async function refresh() {
     const state = await window.pywebview.api.state();
     const anyRunning = state.dubs.some((dub) => dub.status !== "stopped");
     drawTheme(state.settings.theme);
-    if (state.error !== shownError) showMessage((shownError = state.error));
+    draw("problems", state.problems, (problems) =>
+      problems.map((problem) => element("p", {}, problem)),
+    );
     drawSource(state.source, anyRunning);
     await drawVoices(state);
-    const installed = state.dubs.map((dub) => installedVoices(dub.language).length);
-    draw("dub-list", [state.dubs, installed], ([dubs]) => dubs.map(dubCard));
     const taken = state.dubs.map((dub) => dub.language);
+    draw("dub-list", taken, () =>
+      taken.map((language) =>
+        element("article", { id: `dub-${language}`, className: "dub card" }),
+      ),
+    );
+    // Each on its own, so a Dub that speaks does not close another's open list of Voices.
+    for (const dub of state.dubs) {
+      const installed = installedVoices(dub.language).length;
+      draw(`dub-${dub.language}`, [dub, installed], () => dubCard(dub));
+    }
     draw("add-dub", taken, () => [
       element("option", { value: "" }, "Add a Dub…"),
       ...languageOptions(state.languages).filter(

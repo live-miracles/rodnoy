@@ -104,6 +104,9 @@ class Updater:
             self._status, self._error = status, error
 
     def _show_progress(self, received: int) -> None:
+        if not self._all_stopped():
+            # ADR 0002. What has arrived is kept, and the next download goes on from there.
+            raise DownloadError("The download stopped because a Dub started")
         self._received = received
 
     def _installer(self, release: _Release) -> Path:

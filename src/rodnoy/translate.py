@@ -92,7 +92,11 @@ class Translator:
 
     def _ask(self, messages: list[dict[str, str]]) -> str:
         reply = self._chat(messages, _TIMEOUT)
-        text = " ".join(str(reply["message"]["content"]).split())
+        try:
+            content = reply["message"]["content"]
+        except (KeyError, TypeError) as error:
+            raise TranslationError("Ollama's answer holds no translation") from error
+        text = " ".join(str(content).split())
         if not text:
             raise TranslationError("Ollama returned an empty translation")
         return text

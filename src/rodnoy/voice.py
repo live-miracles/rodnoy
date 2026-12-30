@@ -43,7 +43,7 @@ class Voice:
             self._wait_until_ready()
             # The first phrase is slow, so it is spent here.
             self.speak("1", 1.0)
-        except VoiceError:
+        except Exception:
             self.close()
             raise
 

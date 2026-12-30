@@ -18,12 +18,12 @@ class DownloadError(Exception):
 
 
 def download(url: str, sha256: str, target: Path, on_progress: Callable[[int], None]) -> None:
-    """Download to `target` unless it exists, reporting the number of bytes received so far.
+    """Download to `target` unless it is there, reporting the number of bytes received so far.
 
     What a broken download received is kept beside the target, and the next call goes on from
     there. The target itself only ever appears complete and with the right checksum.
     """
-    if target.exists():
+    if has_checksum(target, sha256):
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
@@ -35,12 +35,18 @@ def download(url: str, sha256: str, target: Path, on_progress: Callable[[int], N
             raise DownloadError(f"{target.name}: the site answered {error.code}") from error
     except (OSError, http.client.HTTPException) as error:
         raise DownloadError(f"{target.name}: the download broke off ({error})") from error
-    with part.open("rb") as file:
-        if file_digest(file, "sha256").hexdigest() != sha256:
-            file.close()
-            part.unlink()
-            raise DownloadError(f"{target.name}: the checksum is wrong, so it was thrown away")
+    if not has_checksum(part, sha256):
+        part.unlink()
+        raise DownloadError(f"{target.name}: the checksum is wrong, so it was thrown away")
     part.replace(target)
+
+
+def has_checksum(file: Path, sha256: str) -> bool:
+    """Whether the file is there and is the pinned one."""
+    if not file.exists():
+        return False
+    with file.open("rb") as content:
+        return file_digest(content, "sha256").hexdigest() == sha256
 
 
 def _receive(url: str, part: Path, on_progress: Callable[[int], None]) -> None:

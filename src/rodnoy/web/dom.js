@@ -9,14 +9,15 @@ export function element(tag, properties = {}, ...children) {
   return node;
 }
 
-const lastDrawn = new Map();
+const lastDrawn = new WeakMap();
 
 /** Redraw a part of the page only if its data has changed, so focus and selection survive. */
 export function draw(id, data, build) {
+  const node = byId(id);
   const drawn = JSON.stringify(data);
-  if (lastDrawn.get(id) === drawn) return false;
-  lastDrawn.set(id, drawn);
-  byId(id).replaceChildren(...build(data));
+  if (lastDrawn.get(node) === drawn) return false;
+  lastDrawn.set(node, drawn);
+  node.replaceChildren(...build(data));
   return true;
 }
 

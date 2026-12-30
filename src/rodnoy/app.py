@@ -59,8 +59,11 @@ class App:
         self._lock = Lock()
         broken = [
             file.name
-            for file in (self._settings_file, self._terms_file)
-            if set_aside_if_broken(file)
+            for file, load in (
+                (self._settings_file, load_settings),
+                (self._terms_file, load_terms),
+            )
+            if set_aside_if_broken(file, load)
         ]
         self._settings = load_settings(self._settings_file)
         # Replaced as a whole when it changes, so the Dubs always read a complete list.
@@ -68,20 +71,27 @@ class App:
         self._dubs = {language: _DubState() for language in self._settings.dubs}
         self._phrases: dict[int, dict[str, Any]] = {}
         self._downloads: dict[str, dict[str, Any]] = {}
-        self._error = ""
+        # What the Operator must know, each until it is over; the first for as long as rodnoy runs.
+        self._damaged_error = (
+            f"Damaged, so rodnoy started without it: {', '.join(broken)}. The damaged file is "
+            f"kept in {folder}, with “.broken” after its name."
+            if broken
+            else ""
+        )
+        self._port_error = ""
+        self._speech_error = ""
         self.open_port()
-        if broken:
-            self._error = (
-                f"Damaged, so rodnoy started without it: {', '.join(broken)}. The damaged file is "
-                f"kept in {folder}, with “.broken” after its name. {self._error}"
-            )
 
     def state(self) -> dict[str, Any]:
         """Everything the window shows."""
         server = f"srt://{local_address()}:{self._settings.srt_port}?streamid="
         with self._lock:
             return {
-                "error": self._error,
+                "problems": [
+                    problem
+                    for problem in (self._damaged_error, self._port_error, self._speech_error)
+                    if problem
+                ],
                 "source": {
                     "live": self._engine.source_is_live(),
                     "address": f"{server}publish:{SOURCE_PATH}",
@@ -123,9 +133,13 @@ class App:
                 return
             settings = self._settings
             dub.status, dub.error, dub.delay = "starting", "", None
-        self._in_background(
-            dub, lambda: self._engine.start(language, voice, settings), then="running"
-        )
+
+        def action() -> None:
+            self._engine.start(language, voice, settings)
+            # The Dub is sent through the port, so that is open now.
+            self._port_error = ""
+
+        self._in_background(dub, action, then="running")
 
     def stop(self, language: str) -> None:
         with self._lock:
@@ -252,8 +266,9 @@ class App:
             if term.source.casefold() in seen:
                 raise ValueError(f"“{term.source}” is in the list twice")
             seen.add(term.source.casefold())
-        self.terms = TermList(terms)
-        save_terms(self._terms_file, self.terms)
+        updated = TermList(terms)
+        save_terms(self._terms_file, updated)
+        self.terms = updated
 
     def all_stopped(self) -> bool:
         with self._lock:
@@ -268,11 +283,11 @@ class App:
     def on_failure(self, message: str) -> None:
         """Show what stops every Dub, until speech is recognised again."""
         with self._lock:
-            self._error = message
+            self._speech_error = message
 
     def on_utterance(self, utterance: Utterance) -> None:
         with self._lock:
-            self._error = ""
+            self._speech_error = ""
             self._phrases[utterance.number] = {
                 "number": utterance.number,
                 "text": utterance.text,
@@ -318,10 +333,10 @@ class App:
             return
         try:
             self._engine.open(self._settings.srt_port)
-            self._error = ""
+            self._port_error = ""
         except Exception as error:
             # Shown in the window, where the Operator can choose another port.
-            self._error = str(error)
+            self._port_error = str(error) or type(error).__name__
 
     def _in_background(self, dub: _DubState, action: Callable[[], None], then: str) -> None:
         def run() -> None:

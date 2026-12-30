@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import count
 from queue import SimpleQueue
-from threading import Thread
+from threading import Event, Thread
 
 from rodnoy.language_guard import Heard, LanguageGuard
 from rodnoy.phrases import SAMPLE_RATE, WINDOW, Phrase, PhraseCutter
@@ -16,6 +16,8 @@ from rodnoy.terms import TermList
 
 # Goes on counting when another Listener takes over, so a number is never used twice.
 _numbers = count(1)
+
+_RETRY_SECONDS = 1
 
 _log = logging.getLogger(__name__)
 
@@ -41,6 +43,7 @@ class Listener:
     def __init__(
         self,
         source: SourceReader,
+        speech_detector: Callable[[], SpeechDetector],
         recogniser: Recogniser,
         guard: LanguageGuard,
         terms: Callable[[], TermList],
@@ -48,11 +51,13 @@ class Listener:
         on_failure: Callable[[str], None],
     ) -> None:
         self._source = source
+        self._speech_detector = speech_detector
         self._recogniser = recogniser
         self._guard = guard
         self._terms = terms
         self._on_utterance = on_utterance
         self._on_failure = on_failure
+        self._closed = Event()
         self._phrases: SimpleQueue[tuple[Phrase, float, float] | None] = SimpleQueue()
         # Reading never waits for Whisper, or the Source would lose sound.
         self._threads = [
@@ -63,12 +68,26 @@ class Listener:
             thread.start()
 
     def close(self) -> None:
+        self._closed.set()
         self._source.close()
         for thread in self._threads:
             thread.join()
 
     def _read(self) -> None:
-        detector = SpeechDetector()
+        while not self._closed.is_set():
+            try:
+                self._cut_phrases()
+            except Exception as error:
+                # The Dubs must hear the Source again as soon as this is over.
+                _log.exception("Could not listen to the Source")
+                self._on_failure(
+                    f"Cannot listen to the Source: {str(error) or type(error).__name__}"
+                )
+                self._closed.wait(_RETRY_SECONDS)
+        self._phrases.put(None)
+
+    def _cut_phrases(self) -> None:
+        detector = self._speech_detector()
         cutter = PhraseCutter()
         seconds = 0.0
         for window in self._source.windows():
@@ -77,10 +96,9 @@ class Listener:
             if phrase:
                 now = time.monotonic()
                 self._phrases.put((phrase, now - (seconds - phrase.end), now))
-        self._phrases.put(None)
 
     def _recognise(self) -> None:
-        while item := self._phrases.get():
+        while (item := self._phrases.get()) and not self._closed.is_set():
             try:
                 self._recognise_phrase(*item)
             except Exception as error:

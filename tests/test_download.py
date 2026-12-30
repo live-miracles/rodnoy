@@ -100,11 +100,19 @@ def test_a_file_with_another_checksum_is_refused_and_not_kept(site: Site, tmp_pa
 
 
 def test_a_file_that_is_already_there_is_not_downloaded(site: Site, tmp_path: Path) -> None:
-    (tmp_path / "file").write_bytes(b"here")
+    (tmp_path / "file").write_bytes(CONTENT)
 
     download(site.url, CHECKSUM, tmp_path / "file", ignore)
 
     assert site.ranges == []
+
+
+def test_a_file_that_is_no_longer_the_pinned_one_is_replaced(site: Site, tmp_path: Path) -> None:
+    (tmp_path / "file").write_bytes(b"an older version")
+
+    download(site.url, CHECKSUM, tmp_path / "file", ignore)
+
+    assert (tmp_path / "file").read_bytes() == CONTENT
 
 
 def test_an_unreachable_site_is_reported(tmp_path: Path) -> None:

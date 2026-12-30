@@ -58,6 +58,13 @@ class Timeline:
         with self._lock:
             self._waiting.append(speech)
 
+    def drain(self) -> list[Speech]:
+        """Take out the phrases that have not started."""
+        with self._lock:
+            waiting = list(self._waiting)
+            self._waiting.clear()
+            return waiting
+
     def speed(self) -> float:
         """How fast to speak the next phrase: faster while the Dub is behind."""
         with self._lock:

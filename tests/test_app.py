@@ -1,5 +1,7 @@
+import json
 import time
 from collections.abc import Callable
+from hashlib import sha256
 from pathlib import Path
 from threading import Event
 from typing import Any
@@ -25,8 +27,11 @@ class FakeEngine:
         self.may_start.set()
         self.fails_with: Exception | None = None
         self.opened: list[int] = []
+        self.open_fails_with: Exception | None = None
 
     def open(self, srt_port: int) -> None:
+        if self.open_fails_with:
+            raise self.open_fails_with
         self.opened.append(srt_port)
 
     def start(self, language: str, voice: str, settings: Settings) -> None:
@@ -53,6 +58,8 @@ def engine() -> FakeEngine:
     return FakeEngine()
 
 
+PINNED = b"a Voice"
+
 CATALOGUE = {
     "base": "https://voices.example",
     "voices": [
@@ -67,8 +74,8 @@ CATALOGUE = {
             "non_commercial": False,
             "model": f"{key}.onnx",
             "size": 1000,
-            "model_sha256": "m",
-            "settings_sha256": "s",
+            "model_sha256": sha256(PINNED).hexdigest(),
+            "settings_sha256": sha256(PINNED).hexdigest(),
             "sample": f"{key}.mp3",
         }
         for key in ("ru_RU-dmitri-medium", "ru_RU-denis-medium", "de_DE-karlsson-low")
@@ -94,7 +101,7 @@ class FakeSite:
         if self.fails:
             raise DownloadError("the download broke off")
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(url)
+        target.write_bytes(PINNED)
 
 
 @pytest.fixture
@@ -107,9 +114,10 @@ def app(engine: FakeEngine, site: FakeSite, tmp_path: Path) -> App:
     return open_app(engine, site, tmp_path)
 
 
-def open_app(engine: FakeEngine, site: FakeSite, folder: Path) -> App:
+def open_app(engine: FakeEngine, site: FakeSite, folder: Path, voice: bytes = PINNED) -> App:
     (folder / "voices").mkdir(exist_ok=True)
-    (folder / "voices" / "ru_RU-dmitri-medium.onnx").touch()
+    (folder / "voices" / "ru_RU-dmitri-medium.onnx").write_bytes(voice)
+    (folder / "voices" / "ru_RU-dmitri-medium.onnx.json").write_bytes(PINNED)
     return App(
         engine, folder, VoiceStore(folder / "voices", CATALOGUE, site.download), lambda: site.set_up
     )
@@ -390,15 +398,18 @@ def test_the_first_voice_of_a_language_is_chosen_for_its_dub(app: App) -> None:
     wait_until(lambda: dub(app, "de")["voice"] == "de_DE-karlsson-low")
 
 
-def test_a_dub_whose_voice_is_not_downloaded_says_so(
-    app: App, engine: FakeEngine, tmp_path: Path
+def test_a_voice_that_a_new_release_replaced_is_downloaded_again(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
 ) -> None:
-    (tmp_path / "voices" / "ru_RU-dmitri-medium.onnx").unlink()
+    app = open_app(engine, site, tmp_path, voice=b"an older version")
 
     app.start("ru")
-
     assert "Voice" in dub(app)["error"]
     assert engine.started == []
+
+    app.download_voice("ru_RU-dmitri-medium")
+    wait_until(lambda: voice(app, "ru_RU-dmitri-medium")["installed"])
+    start(app)
 
 
 def test_nothing_runs_before_the_setup_is_done(
@@ -419,12 +430,17 @@ def test_nothing_runs_before_the_setup_is_done(
     assert engine.opened == [8890]
 
 
-def test_the_setup_gets_the_voices_of_the_dubs(app: App, tmp_path: Path) -> None:
-    (tmp_path / "voices" / "ru_RU-dmitri-medium.onnx").unlink()
+def test_the_setup_gets_the_voices_of_the_dubs(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    (tmp_path / "settings.json").write_text('{"dubs": {"ru": "ru_RU-denis-medium"}}')
+    app = open_app(engine, site, tmp_path)
+    app.start("ru")
+    assert "Voice" in dub(app)["error"]
 
     app.download_missing_voices()
 
-    wait_until(lambda: voice(app, "ru_RU-dmitri-medium")["installed"])
+    wait_until(lambda: voice(app, "ru_RU-denis-medium")["installed"])
 
 
 def test_a_slash_after_the_ollama_address_does_no_harm(app: App) -> None:
@@ -433,20 +449,75 @@ def test_a_slash_after_the_ollama_address_does_no_harm(app: App) -> None:
     assert app.ollama()[0] == "http://10.0.0.5:11434"
 
 
-def test_a_broken_settings_file_is_set_aside(
-    engine: FakeEngine, site: FakeSite, tmp_path: Path
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("settings.json", '{"srt_port": 90'),
+        ("settings.json", "[]"),
+        ("terms.json", '[{"source": '),
+        ("terms.json", '{"a": 1}'),
+        ("terms.json", "[{}]"),
+        ("terms.json", '["x"]'),
+        ("terms.json", '[{"source": "x", "variants": null}]'),
+    ],
+)
+def test_a_damaged_file_is_set_aside_and_named(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path, name: str, content: str
 ) -> None:
-    (tmp_path / "settings.json").write_text('{"srt_port": 90')
+    (tmp_path / name).write_text(content)
 
     app = open_app(engine, site, tmp_path)
 
-    assert app.state()["settings"]["srt_port"] == 8890
-    assert (tmp_path / "settings.json.broken").read_text() == '{"srt_port": 90'
+    assert (tmp_path / f"{name}.broken").read_text() == content
+    [problem] = app.state()["problems"]
+    assert name in problem
+
+    # Nothing that goes well afterwards makes it disappear unread.
+    app.open_port()
+    app.on_utterance(utterance())
+    assert app.state()["problems"] == [problem]
 
 
 def test_failing_speech_recognition_is_shown_until_it_works_again(app: App) -> None:
     app.on_failure("Speech recognition failed: out of memory")
-    assert "out of memory" in app.state()["error"]
+    assert app.state()["problems"] == ["Speech recognition failed: out of memory"]
 
     app.on_utterance(utterance(1))
-    assert app.state()["error"] == ""
+    assert app.state()["problems"] == []
+
+
+def test_a_port_that_is_taken_is_shown_until_another_one_opens(
+    app: App, engine: FakeEngine
+) -> None:
+    engine.open_fails_with = RuntimeError("The port is taken")
+    app.save_settings({"srt_port": 9000})
+    app.on_utterance(utterance())
+    assert app.state()["problems"] == ["The port is taken"]
+
+    engine.open_fails_with = None
+    app.save_settings({"srt_port": 9001})
+    assert app.state()["problems"] == []
+
+
+def test_a_dub_that_starts_shows_that_the_port_is_free_again(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    engine.open_fails_with = RuntimeError("The port is taken")
+    app = open_app(engine, site, tmp_path)
+    assert app.state()["problems"] == ["The port is taken"]
+
+    start(app)
+
+    assert app.state()["problems"] == []
+
+
+def test_a_term_list_that_cannot_be_saved_is_not_used(app: App, tmp_path: Path) -> None:
+    app.save_terms([SADHANA])
+    # In the way of the file rodnoy writes first.
+    (tmp_path / "terms.json.new").mkdir()
+
+    with pytest.raises(OSError):
+        app.save_terms([])
+
+    assert [term["source"] for term in app.term_list()] == ["sadhana"]
+    assert len(json.loads((tmp_path / "terms.json").read_text(encoding="utf-8"))) == 1

@@ -1,6 +1,5 @@
 """Gets the large parts rodnoy needs, once, and shows how far that is (ADR 0002)."""
 
-import http.client
 import json
 import logging
 import urllib.request
@@ -98,7 +97,8 @@ class Setup:
         try:
             with urllib.request.urlopen(f"{url}/api/tags", timeout=_CHECK_SECONDS) as response:
                 names = {entry["name"] for entry in json.load(response)["models"]}
-        except (OSError, ValueError):
+        except Exception:
+            # A wrong address fails in many ways, and none may leave the status at “checking”.
             status = "unreachable"
         else:
             # Ollama adds a tag to a model named without one.
@@ -119,9 +119,10 @@ class Setup:
         try:
             for received, total in _pull(*self._ollama_settings()):
                 self._ollama.update(received=received, total=total)
-        except (OSError, ValueError, http.client.HTTPException) as failure:
+        except Exception as failure:
+            # Whatever went wrong, the Operator must see it and be able to try again.
             _log.exception("Could not get the translation model")
-            error = str(failure)
+            error = str(failure) or type(failure).__name__
         with self._lock:
             self._ollama["status"] = "checking"
         self.check_ollama()
@@ -138,6 +139,7 @@ def _pull(url: str, model: str) -> Iterator[tuple[int, int]]:
     )
     # One entry per file of the model, of which one holds nearly everything.
     files: dict[str, tuple[int, int]] = {}
+    done = False
     with urllib.request.urlopen(request, timeout=_PULL_TIMEOUT) as response:
         for line in response:
             if not line.strip():
@@ -145,9 +147,12 @@ def _pull(url: str, model: str) -> Iterator[tuple[int, int]]:
             report = json.loads(line)
             if "error" in report:
                 raise ValueError(report["error"])
+            done = report.get("status") == "success"
             if "digest" in report:
                 files[report["digest"]] = (report.get("completed", 0), report.get("total", 0))
                 yield (
                     sum(received for received, _ in files.values()),
                     sum(total for _, total in files.values()),
                 )
+    if not done:
+        raise ValueError("The download broke off")

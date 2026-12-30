@@ -1,5 +1,6 @@
 """Sends a Dub to MediaMTX: its sound, and its text as a picture."""
 
+import logging
 import os
 import subprocess
 import textwrap
@@ -9,7 +10,7 @@ from pathlib import Path
 from threading import Event, Thread
 
 from rodnoy import processes
-from rodnoy.timeline import Block, Timeline
+from rodnoy.timeline import Block
 
 _BLOCKS_PER_SECOND = 25
 _RETRY_SECONDS = 1
@@ -26,27 +27,28 @@ _FONT_FILES = {
     ),
 }
 
+_log = logging.getLogger(__name__)
+
 
 class Sender:
-    """Reads the timeline in real time, on its own thread, until closed."""
+    """Reads the Dub block by block in real time, on its own thread, until closed."""
 
     def __init__(
         self,
         ffmpeg: Path,
         url: str,
         language: str,
-        timeline: Timeline,
         sample_rate: int,
         folder: Path,
-        on_block: Callable[[Block], None],
+        read: Callable[[int], Block],
     ) -> None:
         self._language = language
-        self._timeline = timeline
         self._block_samples = sample_rate // _BLOCKS_PER_SECOND
         self._folder = folder
         self._text_file = folder / f"dub-{language}.txt"
         self._shown: str | None = None
-        self._on_block = on_block
+        # Gives the next block, of this many samples.
+        self._read = read
         self._command = _command(ffmpeg, url, language, self._text_file.name, sample_rate)
         self._closed = Event()
         self._process: subprocess.Popen[bytes] | None = None
@@ -65,34 +67,35 @@ class Sender:
 
     def _run(self) -> None:
         while not self._closed.is_set():
-            self._process = process = processes.start(
-                self._command, stdin=subprocess.PIPE, cwd=self._folder
-            )
             try:
-                self._send_to(process)
-            except OSError:
-                # ffmpeg has ended, for example because MediaMTX is gone: start it again.
+                self._send()
+            except OSError as error:
+                # ffmpeg could not start or has ended, for example because MediaMTX is gone.
+                _log.warning("Sending %s broke off: %s", self._language, error)
                 self.connected = False
                 self._closed.wait(_RETRY_SECONDS)
-            finally:
-                process.kill()
-                process.wait()
         self.connected = False
 
-    def _send_to(self, process: subprocess.Popen[bytes]) -> None:
+    def _send(self) -> None:
+        self._process = process = processes.start(
+            self._command, stdin=subprocess.PIPE, cwd=self._folder
+        )
         assert process.stdin
         started = time.monotonic()
         sent = 0
-        while not self._closed.is_set():
-            block = self._timeline.next(self._block_samples, time.monotonic())
-            self._on_block(block)
-            self._show(block.text)
-            process.stdin.write(block.audio.tobytes())
-            process.stdin.flush()
-            sent += 1
-            # A second of sound has gone through, so ffmpeg has reached MediaMTX.
-            self.connected = sent > _BLOCKS_PER_SECOND
-            self._closed.wait(max(0.0, started + sent / _BLOCKS_PER_SECOND - time.monotonic()))
+        try:
+            while not self._closed.is_set():
+                block = self._read(self._block_samples)
+                self._show(block.text)
+                process.stdin.write(block.audio.tobytes())
+                process.stdin.flush()
+                sent += 1
+                # A second of sound has gone through, so ffmpeg has reached MediaMTX.
+                self.connected = sent > _BLOCKS_PER_SECOND
+                self._closed.wait(max(0.0, started + sent / _BLOCKS_PER_SECOND - time.monotonic()))
+        finally:
+            process.kill()
+            process.wait()
 
     def _show(self, text: str) -> None:
         if text == self._shown:
