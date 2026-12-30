@@ -145,6 +145,26 @@ button.quiet.danger:hover:not(:disabled) {
   background-color: var(--bad-soft);
   color: var(--bad);
 }
+button.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  padding: 0;
+  vertical-align: middle;
+}
+button.icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button.icon svg.solid {
+  fill: currentColor;
+}
 select {
   appearance: none;
   padding-right: 32px;
@@ -483,9 +503,13 @@ nav button.current {
 #add-dub {
   flex: none;
   width: 100%;
-  background-color: transparent;
+  /* The page's own colour, not transparent: the open list takes it, and would be white. */
+  background-color: var(--back);
   border-style: dashed;
   color: var(--quiet);
+}
+#add-dub option {
+  color: var(--text);
 }
 .dub {
   flex: none;
@@ -530,8 +554,6 @@ p.address {
 .dub > button {
   align-self: end;
   min-height: 28px;
-  padding-block: 2px;
-  font-size: 13px;
 }
 .transcript-panel {
   display: flex;
@@ -676,14 +698,17 @@ td {
 tbody tr:last-child td {
   border-bottom: 0;
 }
-#voice-rows td {
+.voices td {
   padding: 10px 12px;
 }
-#voice-rows tr:hover {
+.voices tr:hover {
   background: color-mix(in srgb, var(--raised) 50%, transparent);
 }
-#voice-rows .address {
+.voices .address {
   font-family: inherit;
+}
+#installed {
+  margin-top: 24px;
 }
 td input {
   width: 100%;

@@ -9,6 +9,38 @@ export function element(tag, properties = {}, ...children) {
   return node;
 }
 
+// Drawn on a 24×24 grid. The solid ones are filled, the others are lines.
+const ICONS = {
+  play: "M8 5v14l11-7z",
+  stop: "M7 7h10v10H7z",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  retry: "M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5",
+  remove: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  add: "M12 5v14M5 12h14",
+};
+const SOLID = ["play", "stop"];
+
+/** Show an icon on a button; `label` is its tooltip and its name to screen readers. */
+export function setIcon(button, name, label) {
+  const svg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const drawing = svg("svg");
+  drawing.setAttribute("viewBox", "0 0 24 24");
+  drawing.setAttribute("aria-hidden", "true");
+  if (SOLID.includes(name)) drawing.classList.add("solid");
+  const path = svg("path");
+  path.setAttribute("d", ICONS[name]);
+  drawing.append(path);
+  button.classList.add("icon");
+  button.title = button.ariaLabel = label;
+  button.replaceChildren(drawing);
+}
+
+export function iconButton(name, label, properties = {}) {
+  const button = element("button", { type: "button", ...properties });
+  setIcon(button, name, label);
+  return button;
+}
+
 const lastDrawn = new WeakMap();
 
 /** Redraw a part of the page only if its data has changed, so focus and selection survive. */
@@ -38,7 +70,9 @@ export async function call(name, ...values) {
   }
 }
 
-export const languageOptions = (languages) =>
+/** The languages by name, those in `first` ahead of the others. */
+export const languageOptions = (languages, first = []) =>
   Object.entries(languages)
     .sort(([, one], [, other]) => one.localeCompare(other))
+    .sort(([one], [other]) => first.includes(other) - first.includes(one))
     .map(([code, name]) => element("option", { value: code }, name));

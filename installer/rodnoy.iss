@@ -41,7 +41,7 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "uv-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\rodnoy"; Filename: "{app}\rodnoy.exe"
+Name: "{autoprograms}\rodnoy"; Filename: "{app}\rodnoy.exe"; AppUserModelID: "rodnoy"
 
 [Run]
 Filename: "{app}\rodnoy.exe"; Description: "Start rodnoy"; Flags: nowait postinstall skipifsilent

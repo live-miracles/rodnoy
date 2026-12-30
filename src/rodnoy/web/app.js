@@ -1,5 +1,13 @@
-import { byId, call, draw, element, languageOptions } from "./dom.js";
-import { drawVoices, hasVoice, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
+import { byId, call, draw, element, iconButton, languageOptions } from "./dom.js";
+import {
+  downloadedLanguages,
+  drawVoices,
+  hasVoice,
+  installedVoices,
+  loadVoices,
+  showLanguage,
+  voiceTitle,
+} from "./voices.js";
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 import { doll } from "./doll.js";
@@ -42,8 +50,7 @@ function dubCard(dub) {
   let [text, light] = STATUS[dub.status];
   if (dub.status === "running" && !dub.live) [text, light] = ["Connecting to SRT…", "wait"];
   const stopped = dub.status === "stopped";
-  const button = element("button", {
-    textContent: stopped ? "Start" : "Stop",
+  const button = iconButton(stopped ? "play" : "stop", `${stopped ? "Start" : "Stop"} ${dub.name}`, {
     className: stopped ? "main" : "",
     disabled: dub.status === "starting" || dub.status === "stopping",
     onclick: () => call(stopped ? "start" : "stop", dub.language),
@@ -66,8 +73,7 @@ function dubCard(dub) {
     voiceChoice(dub, stopped),
     element("p", { className: "address" }, dub.address),
     stopped
-      ? element("button", {
-          textContent: "Remove",
+      ? iconButton("remove", `Remove ${dub.name}`, {
           className: "quiet danger",
           onclick: () => call("remove_dub", dub.language),
         })
@@ -202,16 +208,25 @@ for (const button of document.querySelectorAll("nav button")) {
 function drawUpdate(update) {
   byId("update").hidden = update.status === "none";
   draw("update", update, () => {
-    const button = (textContent, action) =>
-      element("button", { textContent, className: "main", onclick: () => call(action) });
     const downloaded = update.status === "downloaded";
     return [
       element("span", {}, `Update available: rodnoy ${update.version}`),
-      update.allowed && !downloaded ? button("Download", "download_update") : "",
+      update.allowed && !downloaded
+        ? iconButton("download", `Download rodnoy ${update.version}`, {
+            className: "main",
+            onclick: () => call("download_update"),
+          })
+        : "",
       update.status === "downloading"
         ? element("progress", { max: update.total, value: update.received })
         : "",
-      update.allowed && downloaded ? button("Install and restart", "install_update") : "",
+      update.allowed && downloaded
+        ? element("button", {
+            textContent: "Install and restart",
+            className: "main",
+            onclick: () => call("install_update"),
+          })
+        : "",
       !update.allowed && update.status !== "downloading"
         ? element(
             "span",
@@ -246,9 +261,10 @@ async function refresh() {
       const installed = installedVoices(dub.language).length;
       draw(`dub-${dub.language}`, [dub, installed], () => dubCard(dub));
     }
-    draw("add-dub", taken, () => [
+    const downloaded = downloadedLanguages();
+    draw("add-dub", [taken, downloaded], () => [
       element("option", { value: "" }, "Add a Dub…"),
-      ...languageOptions(state.languages).filter(
+      ...languageOptions(state.languages, downloaded).filter(
         ({ value }) => hasVoice(value) && !taken.includes(value),
       ),
     ]);
@@ -268,5 +284,6 @@ async function open() {
 }
 
 watchSelection();
-if (window.pywebview?.api) open();
+// pywebview makes `api` first and puts the functions in it later, just before its event.
+if (window.pywebview?.api?.state) open();
 else addEventListener("pywebviewready", open, { once: true });

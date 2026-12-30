@@ -60,6 +60,12 @@ class VoiceStore:
         self._download(url, voice["model_sha256"], model, on_progress)
         self._installed.add(key)
 
+    def uninstall(self, key: str) -> None:
+        model = self._model(key)
+        self._installed.discard(key)
+        model.unlink(missing_ok=True)
+        _settings_of(model).unlink(missing_ok=True)
+
     def _is_pinned(self, key: str) -> bool:
         voice, model = self._voices[key], self._model(key)
         return has_checksum(_settings_of(model), voice["settings_sha256"]) and has_checksum(

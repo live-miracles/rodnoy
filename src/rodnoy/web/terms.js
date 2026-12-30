@@ -1,5 +1,6 @@
 // The Term list screen, and adding a misheard word from the transcript.
-import { byId, call, draw, element, languageOptions } from "./dom.js";
+import { byId, call, draw, element, iconButton, languageOptions, setIcon } from "./dom.js";
+import { downloadedLanguages } from "./voices.js";
 
 let terms = [];
 
@@ -14,8 +15,9 @@ export function drawTermLanguages(state) {
   const dubbed = state.dubs.map((dub) => dub.language);
   const select = byId("term-language");
   const chosen = select.value;
-  const drawn = draw("term-language", dubbed, () => {
-    const options = languageOptions(state.languages);
+  const downloaded = downloadedLanguages();
+  const drawn = draw("term-language", [dubbed, downloaded], () => {
+    const options = languageOptions(state.languages, downloaded);
     // The languages being dubbed come first.
     return [
       ...options.filter((option) => dubbed.includes(option.value)),
@@ -46,8 +48,7 @@ function termRow(term) {
         },
       }),
     );
-  const remove = element("button", {
-    textContent: "Remove",
+  const remove = iconButton("remove", "Remove the term", {
     className: "quiet danger",
     onclick: () => {
       terms = terms.filter((other) => other !== term);
@@ -71,6 +72,7 @@ function termRow(term) {
 // A row whose term is not filled in yet stays on the screen but is not saved.
 const save = () => call("save_terms", terms.filter((term) => term.source.trim()));
 
+setIcon(byId("add-term"), "add", "Add a term");
 byId("term-language").onchange = drawRows;
 byId("add-term").onclick = () => {
   terms.unshift({ source: "", variants: [], spellings: {}, pronunciations: {} });

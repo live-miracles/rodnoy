@@ -412,6 +412,29 @@ def test_a_voice_that_a_new_release_replaced_is_downloaded_again(
     start(app)
 
 
+def test_an_uninstalled_voice_is_gone_from_the_disk(
+    engine: FakeEngine, site: FakeSite, tmp_path: Path
+) -> None:
+    app = open_app(engine, site, tmp_path)
+    app.download_voice("ru_RU-denis-medium")
+    wait_until(lambda: app.state()["downloads"] == {})
+
+    app.uninstall_voice("ru_RU-denis-medium")
+
+    assert not voice(app, "ru_RU-denis-medium")["installed"]
+    assert sorted(file.name for file in (tmp_path / "voices").iterdir()) == [
+        "ru_RU-dmitri-medium.onnx",
+        "ru_RU-dmitri-medium.onnx.json",
+    ]
+
+
+def test_a_voice_chosen_for_a_dub_is_not_uninstalled(app: App) -> None:
+    with pytest.raises(ValueError, match="Russian"):
+        app.uninstall_voice("ru_RU-dmitri-medium")
+
+    assert voice(app, "ru_RU-dmitri-medium")["installed"]
+
+
 def test_nothing_runs_before_the_setup_is_done(
     engine: FakeEngine, site: FakeSite, tmp_path: Path
 ) -> None:

@@ -185,6 +185,15 @@ class App:
             self._downloads[key] = progress
         Thread(target=self._download_voice, args=(key, progress), daemon=True).start()
 
+    def uninstall_voice(self, key: str) -> None:
+        """Delete a downloaded Voice from this PC. It can be downloaded again."""
+        with self._lock:
+            for language, chosen in self._settings.dubs.items():
+                if chosen == key:
+                    name = language_name(language)
+                    raise ValueError(f"Choose another Voice for the {name} Dub first")
+            self._voices.uninstall(key)
+
     def download_missing_voices(self) -> None:
         """Get the Voice of every Dub that lacks it, as on a new PC."""
         for voice in self._settings.dubs.values():

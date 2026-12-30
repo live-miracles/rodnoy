@@ -62,9 +62,30 @@
                 <th></th>
               </tr>
             </thead>
-            <tbody id="voice-rows"></tbody>
+            <tbody id="voice-rows" class="voices"></tbody>
           </table>
         </div>
+        <section id="installed" hidden>
+          <div class="row toolbar">
+            <h2>Installed on this PC</h2>
+            <span class="hint" id="installed-total"></span>
+          </div>
+          <div class="table card">
+            <table>
+              <thead>
+                <tr>
+                  <th>Language</th>
+                  <th>Voice</th>
+                  <th>Quality</th>
+                  <th>Size</th>
+                  <th>Licence</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="installed-rows" class="voices"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -75,7 +96,7 @@
           <label class="inline">Spelling in <select id="term-language"></select></label>
           <button id="import-terms">Import CSV…</button>
           <button id="export-terms">Export CSV…</button>
-          <button id="add-term" class="main">Add a term</button>
+          <button id="add-term" class="main"></button>
         </div>
         <div class="table card">
           <table>

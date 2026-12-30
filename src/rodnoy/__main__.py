@@ -3,6 +3,7 @@
 import logging
 import os
 import subprocess
+import sys
 from collections.abc import Callable
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -42,6 +43,7 @@ class PageApi:
         self.voices = app.voices
         self.choose_voice = app.choose_voice
         self.download_voice = app.download_voice
+        self.uninstall_voice = app.uninstall_voice
         self.term_list = app.term_list
         self.save_terms = app.save_terms
         self.add_variant = app.add_variant
@@ -90,6 +92,7 @@ def main() -> None:
     if not single_instance.claim():
         return
     _log_to(paths.HOME / "rodnoy.log")
+    _claim_taskbar_button()
     engine = Engine(
         Programs(),
         lambda: app.terms,
@@ -118,6 +121,15 @@ def main() -> None:
         Thread(target=_reload_on_change, daemon=True).start()
     webview.start(icon=str(_ICON))
     _finish(app.close)
+
+
+def _claim_taskbar_button() -> None:
+    """Without this the taskbar files the window under Python, and shows Python's icon."""
+    if sys.platform == "win32":
+        import ctypes
+
+        # The installer gives its shortcut the same ID.
+        ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID("rodnoy")
 
 
 def _reload_on_change() -> None:
