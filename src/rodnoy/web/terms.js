@@ -41,6 +41,7 @@ function termRow(term) {
       {},
       element("input", {
         value,
+        placeholder: "–",
         ariaLabel: label,
         onchange: (event) => {
           change(event.target.value);

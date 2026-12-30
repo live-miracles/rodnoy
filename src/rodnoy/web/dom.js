@@ -22,11 +22,16 @@ const ICONS = {
   headphones:
     "M4 15v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z",
   check: "M5 12l5 5 9-10",
+  dubs: "M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4",
+  languages: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  terms: "M5 4h14v16H5zM9 4v16M12 9h4M12 13h4",
+  settings:
+    "M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  setup: "M3 5h18v11H3zM8 20h8M12 16v4",
 };
 const SOLID = ["play", "stop"];
 
-/** Show an icon on a button; `label` is its tooltip and its name to screen readers. */
-export function setIcon(button, name, label) {
+export function icon(name) {
   const svg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
   const drawing = svg("svg");
   drawing.setAttribute("viewBox", "0 0 24 24");
@@ -35,9 +40,14 @@ export function setIcon(button, name, label) {
   const path = svg("path");
   path.setAttribute("d", ICONS[name]);
   drawing.append(path);
+  return drawing;
+}
+
+/** Show an icon on a button; `label` is its tooltip and its name to screen readers. */
+export function setIcon(button, name, label) {
   button.classList.add("icon");
   button.title = button.ariaLabel = label;
-  button.replaceChildren(drawing);
+  button.replaceChildren(icon(name));
 }
 
 export function iconButton(name, label, properties = {}) {

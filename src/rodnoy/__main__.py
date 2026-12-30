@@ -131,8 +131,8 @@ def main() -> None:
         f"rodnoy {__version__}",
         str(_PAGE),
         js_api=PageApi(app, setup, updater),
-        width=1100,
-        height=720,
+        width=1280,
+        height=800,
         min_size=(760, 480),
         background_color=_background(app.theme()),
     )
@@ -192,7 +192,7 @@ def _reload_on_change() -> None:
 
 def _background(theme: str) -> str:
     """The page's background colour, shown while the page loads."""
-    return "#faf7f3" if theme == "light" else "#0f0d0c"
+    return "#f7f7f8" if theme == "light" else "#0e0e10"
 
 
 def _run_installer(installer: Path) -> None:

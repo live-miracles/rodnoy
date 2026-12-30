@@ -1,5 +1,5 @@
 // The Setup screen: what this PC still needs. Its tab goes away once there is nothing left.
-import { byId, call, draw, element } from "./dom.js";
+import { byId, call, draw, element, icon } from "./dom.js";
 
 const OLLAMA_CHECK_MS = 3000;
 let opened = false;
@@ -36,7 +36,7 @@ function parts(setup, downloads) {
     status: download.error ? "missing" : "installing",
   }));
   return [
-    element("h2", {}, setup.ready ? "This PC has everything rodnoy needs" : "Set up this PC"),
+    element("h3", {}, setup.ready ? "This PC has everything rodnoy needs" : "Set up this PC"),
     ...[...setup.parts, ...voices].map(partRow),
     missing.length
       ? element("button", {
@@ -52,7 +52,9 @@ function partRow({ name, size, status, received, error }) {
   const progress =
     status === "installing"
       ? element("progress", { max: size, value: received })
-      : element("span", { className: "hint" }, status === "ready" ? "Ready" : gigabytes(size));
+      : status === "ready"
+        ? element("span", { className: "ready" }, icon("check"), "Ready")
+        : element("span", { className: "hint" }, gigabytes(size));
   return element(
     "div",
     { className: "part" },
@@ -71,7 +73,7 @@ function ollama({ status, model, received, total, error }) {
     ready: `Ollama is running and has ${model}.`,
   }[status];
   return [
-    element("h2", {}, "Translation (Ollama)"),
+    element("h3", {}, "Translation (Ollama)"),
     element("p", {}, text),
     error ? element("p", { className: "error" }, error) : "",
     status === "pulling" ? element("progress", total ? { max: total, value: received } : {}) : "",

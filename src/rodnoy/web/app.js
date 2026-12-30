@@ -3,6 +3,7 @@ import {
   call,
   draw,
   element,
+  icon,
   iconButton,
   languageOptions,
   setIcon,
@@ -49,7 +50,7 @@ function testFile({ name, playing, error }) {
     onclick: () => call("choose_file"),
   });
   const button = iconButton(playing ? "stop" : "play", `${playing ? "Stop" : "Play"} ${name}`, {
-    className: playing ? "" : "main",
+    className: playing ? "" : "soft",
     onclick: async () => {
       // Starting takes a second, in which a second click would start it anew.
       button.disabled = true;
@@ -61,7 +62,11 @@ function testFile({ name, playing, error }) {
     element(
       "div",
       { className: "row" },
-      element("span", { className: "name hint", title: name }, name || "No Test file chosen"),
+      element(
+        "span",
+        { className: "hint", title: name },
+        name ? `Test file: ${name}` : "No Test file chosen",
+      ),
       choose,
       name ? button : null,
     ),
@@ -70,20 +75,29 @@ function testFile({ name, playing, error }) {
 }
 
 /** The Source is only looked at while a Dub runs or the Operator listens. */
-function sourceState([live, looked]) {
-  if (!live && !looked) return [];
-  return [statusLight(live ? "Live" : "No Source", live ? "live" : "bad")];
+function sourceState([live, looked, address]) {
+  if (live) return [statusLight("Live", "live")];
+  return [
+    looked ? statusLight("No Source", "bad") : "",
+    element("span", { className: "hint" }, "Send to"),
+    ...addressParts(address),
+  ];
 }
+
+/** An SRT address with its copy button. */
+const addressParts = (address) => [
+  element("span", { className: "name address", title: address }, element("bdi", {}, address)),
+  copyButton("SRT address", address),
+];
 
 const statusLight = (text, light) =>
   element("p", { className: `status ${light}` }, element("span", { className: "light" }), text);
 
-function drawSource(address, live, looked) {
+function drawSource(live, looked) {
   const light = document.querySelector("#source .light");
   light.className = `light ${live ? "live" : looked ? "bad" : ""}`;
-  byId("source-text").textContent = live
-    ? "Source is live"
-    : `${looked ? "No Source. " : ""}Send the Source to ${address}`;
+  const text = live ? "Source is live" : looked ? "No Source" : "Source not in use";
+  byId("source-text").textContent = byId("source").title = text;
 }
 
 const STATUS = {
@@ -97,7 +111,7 @@ function startButton([language, name, status]) {
   const stopped = status === "stopped";
   return [
     iconButton(stopped ? "play" : "stop", `${stopped ? "Start" : "Stop"} ${name}`, {
-      className: stopped ? "main" : "",
+      className: stopped ? "soft" : "",
       disabled: status === "starting" || status === "stopping",
       onclick: () => call(stopped ? "start" : "stop", language),
     }),
@@ -115,6 +129,7 @@ function dubCard(dub) {
           "div",
           { className: "row" },
           statusLight(text, light),
+          element("span", { className: "name hint" }, chosenVoiceTitle(dub)),
           dub.delay !== null
             ? element(
                 "p",
@@ -128,31 +143,27 @@ function dubCard(dub) {
       ? element("div", { className: "loading" }, doll(51), doll(34), doll(17))
       : null,
     dub.error ? element("p", { className: "error" }, dub.error) : null,
-    element(
-      "div",
-      { className: "row" },
-      voiceChoice(dub, stopped),
-      stopped
-        ? iconButton("remove", `Remove ${dub.name}`, {
+    stopped
+      ? element(
+          "div",
+          { className: "row" },
+          voiceChoice(dub),
+          iconButton("remove", `Remove ${dub.name}`, {
             className: "quiet danger",
             onclick: () => call("remove_dub", dub.language),
-          })
-        : null,
-    ),
-    element(
-      "div",
-      { className: "row" },
-      element(
-        "span",
-        { className: "name address", title: dub.address },
-        element("bdi", {}, dub.address),
-      ),
-      copyButton("SRT address", dub.address),
-    ),
+          }),
+        )
+      : null,
+    element("div", { className: "row" }, ...addressParts(dub.address)),
   ].filter((part) => part !== null);
 }
 
-function voiceChoice(dub, stopped) {
+function chosenVoiceTitle(dub) {
+  const voice = installedVoices(dub.language).find(({ key }) => key === dub.voice);
+  return voice ? voiceTitle(voice) : dub.voice;
+}
+
+function voiceChoice(dub) {
   const voices = installedVoices(dub.language);
   const more = element("option", { value: "more" }, "Download another Voice…");
   const none = dub.voice ? null : element("option", { value: "" }, "No Voice chosen");
@@ -160,7 +171,6 @@ function voiceChoice(dub, stopped) {
     "select",
     {
       ariaLabel: "Voice",
-      disabled: !stopped,
       onchange: async (event) => {
         const choice = event.target.value;
         event.target.value = dub.voice;
@@ -184,6 +194,7 @@ function voiceChoice(dub, stopped) {
 
 function phraseRow(phrase, languages) {
   const translations = Object.entries(phrase.dubs).map(([language, dub]) => {
+    const skipped = dub.status !== "spoken" && dub.status !== "waiting";
     const note =
       dub.status === "spoken"
         ? `${dub.delay.toFixed(1)} s behind`
@@ -192,14 +203,20 @@ function phraseRow(phrase, languages) {
           : `left out: ${dub.status}`;
     return element(
       "p",
-      { className: "translation", lang: language },
-      dub.text,
-      element("span", { className: "note" }, ` ${languages[language]}, ${note}`),
+      { className: "translation" },
+      element("span", { className: "tag", title: languages[language] }, language.toUpperCase()),
+      element(
+        "span",
+        {},
+        element("span", { lang: language }, dub.text),
+        " ",
+        element("span", { className: `note ${skipped ? "warning" : ""}` }, note),
+      ),
     );
   });
   const said = element("p", { className: "said" }, phrase.text);
   const className = phrase.number > newestPhrase ? "phrase new" : "phrase";
-  return element("div", { className }, said, ...translations);
+  return element("div", { className }, said, element("div", {}, ...translations));
 }
 
 function emptyTranscript() {
@@ -304,9 +321,15 @@ byId("add-dub").onchange = async (event) => {
 };
 
 for (const button of document.querySelectorAll("nav button")) {
+  // The tooltip is the button's name while a narrow window hides the label.
+  button.title = button.textContent;
+  button.replaceChildren(
+    icon(button.dataset.icon),
+    element("span", { className: "label" }, button.title),
+  );
   button.onclick = () => {
     for (const other of document.querySelectorAll("nav button"))
-      other.classList.toggle("current", other === button);
+      other.ariaCurrent = other === button ? "page" : null;
     for (const screen of document.querySelectorAll(".screen"))
       screen.hidden = screen.id !== button.dataset.screen;
     if (button.dataset.screen === "terms") showTerms();
@@ -357,30 +380,31 @@ async function refresh() {
     );
     const live = state.source.live || hearsSource();
     const looked = anyRunning || listensToSource();
-    drawSource(state.source.address, live, looked);
+    drawSource(live, looked);
     drawSourceDetails(state.source);
-    draw("source-state", [live, looked], sourceState);
+    draw("source-state", [live, looked, state.source.address], sourceState);
     draw("test-file", state.file, testFile);
     drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);
-    draw("dub-list", taken, () =>
-      taken.map((language) =>
+    draw("dub-list", taken, () => {
+      if (!taken.length) return [element("p", { className: "no-dubs" }, "Add a Dub to start.")];
+      return taken.map((language) =>
         element(
           "article",
           { className: "dub card" },
           element(
             "div",
             { className: "row" },
-            element("h2", { className: "name" }, state.languages[language]),
+            element("h3", { className: "name" }, state.languages[language]),
             // Apart, or each phrase would redraw the volume while it is being moved.
             element("div", { id: `listen-${language}`, className: "row listen" }),
             element("div", { id: `start-${language}`, className: "parts" }),
           ),
           element("div", { id: `dub-${language}`, className: "parts" }),
         ),
-      ),
-    );
+      );
+    });
     // Each on its own, so a Dub that speaks does not close another's open list of Voices.
     for (const dub of state.dubs) {
       const installed = installedVoices(dub.language).length;

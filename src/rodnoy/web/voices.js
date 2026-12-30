@@ -82,7 +82,7 @@ function voiceRow(voice, state) {
     "tr",
     {},
     element("td", {}, voiceTitle(voice)),
-    element("td", {}, voice.quality.replace("_", " ")),
+    element("td", {}, element("span", { className: "tag" }, voice.quality.replace("_", " "))),
     element("td", {}, megabytes(voice.size)),
     element(
       "td",
