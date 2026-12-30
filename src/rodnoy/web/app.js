@@ -2,9 +2,26 @@ import { byId, call, draw, element, languageOptions } from "./dom.js";
 import { drawVoices, hasVoice, installedVoices, loadVoices, showLanguage, voiceTitle } from "./voices.js";
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
+import { doll } from "./doll.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
+let liveDubs = [];
+let newestPhrase = 0;
+
+const logo = doll(34, "listens", "blinks");
+logo.onanimationend = () => logo.classList.remove("hop");
+byId("logo").replaceWith(logo);
+
+const isLive = (dub) => dub.status === "running" && dub.live;
+
+/** The dolls' sound waves move while a Dub is live, and the logo hops as one goes live. */
+function drawLive(dubs) {
+  const live = dubs.filter(isLive).map((dub) => dub.language);
+  document.body.classList.toggle("live", live.length > 0);
+  if (live.some((language) => !liveDubs.includes(language))) logo.classList.add("hop");
+  liveDubs = live;
+}
 
 function drawSource(source, anyRunning) {
   const light = document.querySelector("#source .light");
@@ -34,6 +51,9 @@ function dubCard(dub) {
   return [
     element("div", { className: "row" }, element("h2", {}, dub.name), button),
     element("p", { className: `status ${light}` }, element("span", { className: "light" }), text),
+    dub.status === "starting"
+      ? element("div", { className: "loading" }, doll(51), doll(34), doll(17))
+      : null,
     dub.error ? element("p", { className: "error" }, dub.error) : null,
     dub.delay !== null && !stopped
       ? element(
@@ -101,7 +121,17 @@ function phraseRow(phrase, languages) {
     );
   });
   const said = element("p", { className: "said" }, phrase.text);
-  return element("div", { className: "phrase" }, said, ...translations);
+  const className = phrase.number > newestPhrase ? "phrase new" : "phrase";
+  return element("div", { className }, said, ...translations);
+}
+
+function emptyTranscript() {
+  return element(
+    "div",
+    { className: "empty" },
+    doll(68, "listens", "blinks"),
+    element("p", {}, "What the speaker says and its translations appear here."),
+  );
 }
 
 function drawTranscript(state) {
@@ -111,10 +141,9 @@ function drawTranscript(state) {
   if (!selection.isCollapsed && box.contains(selection.anchorNode)) return;
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const drawn = draw("transcript", state.phrases, (phrases) =>
-    phrases.length
-      ? phrases.map((phrase) => phraseRow(phrase, state.languages))
-      : [element("p", { className: "empty" }, "What the speaker says and its translations appear here.")],
+    phrases.length ? phrases.map((phrase) => phraseRow(phrase, state.languages)) : [emptyTranscript()],
   );
+  if (drawn) newestPhrase = Math.max(newestPhrase, ...state.phrases.map((phrase) => phrase.number));
   if (drawn && atEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -204,6 +233,7 @@ async function refresh() {
       problems.map((problem) => element("p", {}, problem)),
     );
     drawSource(state.source, anyRunning);
+    drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);
     draw("dub-list", taken, () =>
