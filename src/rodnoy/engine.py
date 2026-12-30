@@ -7,12 +7,12 @@ from functools import partial
 from pathlib import Path
 from threading import Lock
 
-from rodnoy import paths, player
+from rodnoy import paths
 from rodnoy.dub import Dub, DubEvent
 from rodnoy.language_guard import LanguageGuard
 from rodnoy.listener import Listener, Utterance
 from rodnoy.mediamtx import SOURCE_PATH, MediaMtx
-from rodnoy.player import FilePlayer
+from rodnoy.player import FilePlayer, is_published
 from rodnoy.recognise import Recogniser, SpeechDetector
 from rodnoy.sender import Sender
 from rodnoy.settings import Settings
@@ -33,7 +33,7 @@ class Programs:
         return SourceReader(paths.FFMPEG, url)
 
     def is_published(self, url: str) -> bool:
-        return player.is_published(paths.FFMPEG, url)
+        return is_published(paths.FFMPEG, url)
 
     def player(self, file: Path, url: str) -> FilePlayer:
         return FilePlayer(paths.FFMPEG, file, url, paths.HOME / "player.log")

@@ -20,7 +20,7 @@ import {
 import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 import { doll } from "./doll.js";
-import { drawListening, hearsSource } from "./listen.js";
+import { drawListening, hearsSource, listensToSource } from "./listen.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
@@ -71,11 +71,11 @@ function fileCard({ name, playing, error }) {
 }
 
 /** The Source is only looked at while a Dub runs or the Operator listens. */
-function sourceState([live, anyRunning]) {
+function sourceState([live, looked]) {
   const [text, light] = live
     ? ["Live", "live"]
-    : anyRunning
-      ? ["No Source", "wait"]
+    : looked
+      ? ["No Source", "bad"]
       : ["Checked once a Dub runs or you listen", ""];
   return [
     element("h2", {}, "Source"),
@@ -83,12 +83,12 @@ function sourceState([live, anyRunning]) {
   ];
 }
 
-function drawSource(source, anyRunning) {
+function drawSource(address, live, looked) {
   const light = document.querySelector("#source .light");
-  light.className = `light ${source.live ? "live" : anyRunning ? "bad" : ""}`;
-  byId("source-text").textContent = source.live
+  light.className = `light ${live ? "live" : looked ? "bad" : ""}`;
+  byId("source-text").textContent = live
     ? "Source is live"
-    : `${anyRunning ? "No Source. " : ""}Send the Source to ${source.address}`;
+    : `${looked ? "No Source. " : ""}Send the Source to ${address}`;
 }
 
 const STATUS = {
@@ -332,10 +332,12 @@ async function refresh() {
     draw("problems", state.problems, (problems) =>
       problems.map((problem) => element("p", {}, problem)),
     );
-    drawSource(state.source, anyRunning);
+    const live = state.source.live || hearsSource();
+    const looked = anyRunning || listensToSource();
+    drawSource(state.source.address, live, looked);
     drawSourceDetails(state.source);
-    draw("source-state", [state.source.live || hearsSource(), anyRunning], sourceState);
-    draw("file-input", state.file, fileCard);
+    draw("source-state", [live, looked], sourceState);
+    draw("test-file", state.file, fileCard);
     drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);

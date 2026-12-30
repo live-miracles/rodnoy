@@ -20,7 +20,7 @@ encoder or vMix ──SRT──► MediaMTX ──► rodnoy
    vMix: Add Input → SRT → srt://<rodnoy-pc>:8890?streamid=read:<language>
 ```
 
-To try rodnoy without a live feed, choose a sound or video file under **Test file** on the Dubs screen and play it. It is sent on a loop in place of the Source, and is refused while a live Source is connected.
+To try rodnoy without a live feed, choose a sound or video file under **Test file** on the Dubs screen and play it. It is sent on a loop in place of the live feed, and is refused while a live Source is connected.
 
 To hear the Source or a Dub, choose your headphones under **Settings** and press **Listen** on its card. You hear what rodnoy offers to vMix, about a second late. Rodnoy never plays on the Windows default device, so that a Dub does not end up in a show.
 

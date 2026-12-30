@@ -15,7 +15,7 @@ def is_published(ffmpeg: Path, url: str) -> bool:
     process = processes.start(
         [
             *(ffmpeg, "-nostdin", "-loglevel", "quiet", "-analyzeduration", "500000"),
-            *("-i", url, "-t", "0.1", "-vn", "-f", "null", "-"),
+            *("-i", url, "-t", "0.1", "-map", "0", "-c", "copy", "-f", "null", "-"),
         ]
     )
     try:

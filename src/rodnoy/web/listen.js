@@ -7,9 +7,10 @@ let devices = [];
 let headphones = "";
 
 /** What is heard: at most the Source and one Dub, each at its own volume. */
+const SILENT = { path: "", url: "", connection: null, connected: false };
 const heard = {
-  source: { audio: new Audio(), path: "", url: "", connection: null, connected: false },
-  dub: { audio: new Audio(), path: "", url: "", connection: null, connected: false },
+  source: { audio: new Audio(), ...SILENT },
+  dub: { audio: new Audio(), ...SILENT },
 };
 
 const chosenDevice = () => devices.find((device) => device.label === headphones);
@@ -35,7 +36,7 @@ navigator.mediaDevices.addEventListener("devicechange", loadDevices);
 function stop(sound) {
   sound.connection?.close();
   sound.audio.srcObject = null;
-  Object.assign(sound, { path: "", url: "", connection: null, connected: false });
+  Object.assign(sound, SILENT);
 }
 
 function stopAll() {
@@ -57,6 +58,8 @@ async function listen(sound, path, url) {
   try {
     await sound.audio.setSinkId(device.deviceId);
   } catch (error) {
+    // Something else may have been chosen meanwhile.
+    if (sound.url !== url) return;
     stop(sound);
     return showMessage(`Cannot play on ${headphones}: ${error.message}`);
   }
@@ -119,20 +122,26 @@ function listenRow(kind, path, url, name) {
     ariaPressed: String(active),
     onclick: () => (active ? stop(sound) : listen(sound, path, url)),
   });
-  if (!active) return [button, element("span", { className: "hint" }, "Listen")];
   const volume = element("input", {
     type: "range",
+    className: `volume-${kind}`,
     min: 0,
     max: 100,
     ariaLabel: `Volume of ${name}`,
-    oninput: () => (sound.audio.volume = volume.value / 100),
+    oninput: () => {
+      sound.audio.volume = volume.value / 100;
+      // Every Dub shows the same volume.
+      for (const other of document.querySelectorAll(`.volume-${kind}`)) other.value = volume.value;
+    },
     onchange: () => call("set_volume", kind, Number(volume.value)),
   });
   volume.value = Math.round(sound.audio.volume * 100);
   return [
     button,
     volume,
-    sound.connected ? null : element("span", { className: "hint" }, "Waiting for sound…"),
+    active && !sound.connected
+      ? element("span", { className: "hint" }, "Waiting for sound…")
+      : null,
   ].filter((part) => part !== null);
 }
 
@@ -140,8 +149,8 @@ function drawRow(kind, path, url, name, possible) {
   const sound = heard[kind];
   if (sound.path === path) {
     if (!possible) stop(sound);
-    // The SRT port was changed, and MediaMTX started anew.
-    else if (sound.url !== url) listen(sound, path, url);
+    // The SRT port was changed. There is no address until MediaMTX has started anew.
+    else if (url && sound.url !== url) listen(sound, path, url);
   }
   byId(`listen-${path}`).hidden = !possible;
   draw(`listen-${path}`, [url, sound.path === path, sound.connected], () =>
@@ -165,25 +174,26 @@ export async function drawListening({ source, dubs, settings }) {
     for (const sound of Object.values(heard))
       if (sound.path) listen(sound, sound.path, sound.url);
   }
-  drawRow("source", "source", source.listen, "the Source", source.listen !== "");
+  drawRow("source", "source", source.listen, "the Source", true);
   for (const dub of dubs)
     drawRow("dub", dub.language, dub.listen, `the ${dub.name} Dub`, dub.status === "running");
   if (!dubs.some((dub) => dub.language === heard.dub.path)) stop(heard.dub);
   drawHeadphones();
 }
 
+export const listensToSource = () => heard.source.path !== "";
 export const hearsSource = () => heard.source.connected;
 
 function drawHeadphones() {
   const names = devices.map((device) => device.label);
-  draw("headphones", [names, headphones], () => [
+  const drawn = draw("headphones", [names, headphones], () => [
     element("option", { value: "" }, "None chosen"),
     ...names.map((name) => element("option", { value: name }, name)),
     headphones && !names.includes(headphones)
       ? element("option", { value: headphones }, `${headphones}, not connected`)
       : "",
   ]);
-  if (document.activeElement !== byId("headphones")) byId("headphones").value = headphones;
+  if (drawn) byId("headphones").value = headphones;
 }
 
 byId("headphones").onchange = (event) => call("choose_headphones", event.target.value);
