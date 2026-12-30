@@ -13,6 +13,7 @@ import pytest
 
 from rodnoy import mediamtx, processes, sender
 from rodnoy.mediamtx import MediaMtx
+from rodnoy.player import FilePlayer
 from rodnoy.sender import Sender
 from rodnoy.source import SourceReader
 from rodnoy.timeline import Block
@@ -105,3 +106,42 @@ def test_mediamtx_is_tried_again_until_it_starts(
     server.close()
 
     assert launcher.started[1].poll() is not None
+
+
+def test_a_file_that_stops_by_itself_says_why(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fails = "import sys; sys.exit('No such file')"
+    launch(monkeypatch, [sys.executable, "-c", fails])
+    playing = FilePlayer(Path("ffmpeg"), tmp_path / "talk.wav", "srt://", tmp_path / "player.log")
+
+    wait_until(lambda: not playing.playing)
+
+    assert playing.error == "The file stopped playing: No such file"
+
+
+def test_a_played_file_is_asked_to_quit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    quits = "import sys; sys.exit(0 if sys.stdin.buffer.read(1) == b'q' else 1)"
+    launcher = launch(monkeypatch, [sys.executable, "-c", quits])
+    playing = FilePlayer(Path("ffmpeg"), tmp_path / "talk.wav", "srt://", tmp_path / "player.log")
+
+    playing.close()
+
+    assert launcher.started[0].returncode == 0
+    assert playing.error == ""
+
+
+def test_a_file_cut_off_by_a_live_source_says_so_plainly(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # What ffmpeg wrote when another sender took its place in MediaMTX.
+    wrote = (
+        "[out#0/mpegts @ 000002a3fe2103c0] Error muxing a packet\n"
+        "[out#0/mpegts @ 000002a3fe2103c0] Error closing file: I/O error"
+    )
+    launch(monkeypatch, [sys.executable, "-c", f"import sys; sys.exit({wrote!r})"])
+    playing = FilePlayer(Path("ffmpeg"), tmp_path / "talk.wav", "srt://", tmp_path / "player.log")
+
+    wait_until(lambda: not playing.playing)
+
+    assert playing.error == "The file was cut off, most likely by a live Source connecting"

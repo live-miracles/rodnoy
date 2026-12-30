@@ -5,8 +5,12 @@ Rodnoy dubs a live programme into other languages with AI models that run on the
 ## Language
 
 **Source**:
-The incoming live feed whose speech rodnoy translates.
+The speech rodnoy translates: the incoming live feed, or a Test file played in its place.
 _Avoid_: Input, original, English feed
+
+**Test file**:
+A recording the Operator plays as the Source to try rodnoy without a live feed; it is never part of a show.
+_Avoid_: Input file, video file
 
 **Source language**:
 The language the Source is expected to be spoken in; speech, music or chanting in anything else is not translated by default.

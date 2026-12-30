@@ -25,6 +25,9 @@ _PAGE = Path(__file__).parent / "web" / "index.html"
 _ICON = Path(__file__).parent / "rodnoy.ico"
 _CLOSE_SECONDS = 10
 _CSV_FILES = "CSV file (*.csv)"
+_MEDIA_FILES = (
+    "Sound or video (*.wav;*.mp3;*.m4a;*.aac;*.flac;*.ogg;*.opus;*.mp4;*.mkv;*.mov;*.webm;*.ts)"
+)
 
 
 class PageApi:
@@ -37,6 +40,8 @@ class PageApi:
         self.pull_model = setup.pull_model
         self.start = app.start
         self.stop = app.stop
+        self.play_file = app.play_file
+        self.stop_file = app.stop_file
         self.add_dub = app.add_dub
         self.remove_dub = app.remove_dub
         self.save_settings = app.save_settings
@@ -63,6 +68,14 @@ class PageApi:
         """Download everything that is missing on this PC."""
         self._setup.install()
         self._app.download_missing_voices()
+
+    def choose_file(self) -> None:
+        """Ask for a file to play as the Source."""
+        chosen = webview.windows[0].create_file_dialog(
+            webview.FileDialog.OPEN, file_types=(_MEDIA_FILES, "All files (*.*)")
+        )
+        if chosen is not None:
+            self._app.choose_file(Path(chosen[0]))
 
     def import_terms(self) -> None:
         """Ask for a CSV file and add its terms."""

@@ -40,6 +40,35 @@ function drawLive(dubs) {
   liveDubs = live;
 }
 
+/** A file played as the Source, to try rodnoy without a live feed. */
+function fileCard({ name, playing, error }) {
+  const choose = element("button", {
+    type: "button",
+    textContent: name ? "Another file…" : "Choose a file…",
+    disabled: playing,
+    onclick: () => call("choose_file"),
+  });
+  const button = iconButton(playing ? "stop" : "play", `${playing ? "Stop" : "Play"} ${name}`, {
+    className: playing ? "" : "main",
+    onclick: async () => {
+      // Starting takes a second, in which a second click would start it anew.
+      button.disabled = true;
+      await call(playing ? "stop_file" : "play_file");
+      button.disabled = false;
+    },
+  });
+  return [
+    element("div", { className: "row" }, element("h2", {}, "Test file"), name ? button : null),
+    element(
+      "p",
+      { className: "hint" },
+      name ? `${name}${playing ? ", playing on a loop" : ""}` : "Play a file in place of a live Source.",
+    ),
+    error ? element("p", { className: "error" }, error) : null,
+    choose,
+  ].filter((part) => part !== null);
+}
+
 function drawSource(source, anyRunning) {
   const light = document.querySelector("#source .light");
   light.className = `light ${source.live ? "live" : anyRunning ? "bad" : ""}`;
@@ -291,6 +320,7 @@ async function refresh() {
     );
     drawSource(state.source, anyRunning);
     drawSourceDetails(state.source);
+    draw("file-input", state.file, fileCard);
     drawLive(state.dubs);
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);

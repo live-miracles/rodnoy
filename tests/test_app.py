@@ -28,6 +28,8 @@ class FakeEngine:
         self.fails_with: Exception | None = None
         self.opened: list[int] = []
         self.open_fails_with: Exception | None = None
+        self.played: list[Path] = []
+        self.playing = False
 
     def open(self, srt_port: int) -> None:
         if self.open_fails_with:
@@ -48,6 +50,19 @@ class FakeEngine:
 
     def dub_is_live(self, language: str) -> bool:
         return True
+
+    def play_file(self, file: Path) -> None:
+        self.played.append(file)
+        self.playing = True
+
+    def stop_file(self) -> None:
+        self.playing = False
+
+    def file_is_playing(self) -> bool:
+        return self.playing
+
+    def file_error(self) -> str:
+        return ""
 
     def close(self) -> None:
         pass
@@ -289,6 +304,46 @@ def test_the_window_shows_the_srt_addresses(app: App) -> None:
     assert state["source"]["address"].endswith(":8890?streamid=publish:source")
     assert (state["source"]["port"], state["source"]["stream_id"]) == (8890, "publish:source")
     assert dub(app)["address"].endswith(":8890?streamid=read:ru")
+
+
+def test_a_chosen_file_is_played_and_stopped(app: App, engine: FakeEngine, tmp_path: Path) -> None:
+    talk = tmp_path / "talk.mp4"
+    talk.touch()
+
+    app.choose_file(talk)
+    assert app.state()["file"] == {"name": "talk.mp4", "playing": False, "error": ""}
+
+    app.play_file()
+    assert engine.played == [talk]
+    assert app.state()["file"]["playing"]
+
+    app.stop_file()
+    assert not app.state()["file"]["playing"]
+
+
+def test_choosing_another_file_stops_the_one_that_plays(
+    app: App, engine: FakeEngine, tmp_path: Path
+) -> None:
+    (tmp_path / "talk.mp4").touch()
+    app.choose_file(tmp_path / "talk.mp4")
+    app.play_file()
+
+    app.choose_file(tmp_path / "other.wav")
+
+    assert not engine.playing
+
+
+def test_no_file_is_played_before_one_is_chosen(app: App) -> None:
+    with pytest.raises(ValueError, match="Choose a file"):
+        app.play_file()
+
+
+def test_a_file_that_has_gone_is_not_played(app: App, engine: FakeEngine, tmp_path: Path) -> None:
+    app.choose_file(tmp_path / "gone.wav")
+
+    with pytest.raises(ValueError, match=r"gone\.wav"):
+        app.play_file()
+    assert engine.played == []
 
 
 SADHANA = {

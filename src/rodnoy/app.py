@@ -30,6 +30,10 @@ class DubEngine(Protocol):
     def start(self, language: str, voice: str, settings: Settings) -> None: ...
     def stop(self, language: str) -> None: ...
     def source_is_live(self) -> bool: ...
+    def play_file(self, file: Path) -> None: ...
+    def stop_file(self) -> None: ...
+    def file_is_playing(self) -> bool: ...
+    def file_error(self) -> str: ...
     def dub_is_live(self, language: str) -> bool: ...
     def close(self) -> None: ...
 
@@ -80,6 +84,8 @@ class App:
         )
         self._port_error = ""
         self._speech_error = ""
+        # The file chosen to try rodnoy with; not kept for the next run.
+        self._file: Path | None = None
         self.open_port()
 
     def state(self) -> dict[str, Any]:
@@ -100,6 +106,11 @@ class App:
                     "host": host,
                     "port": port,
                     "stream_id": source_id,
+                },
+                "file": {
+                    "name": self._file.name if self._file else "",
+                    "playing": self._engine.file_is_playing(),
+                    "error": self._engine.file_error(),
                 },
                 "dubs": [
                     {
@@ -153,6 +164,27 @@ class App:
                 return
             dub.status = "stopping"
         self._in_background(dub, lambda: self._engine.stop(language), then="stopped")
+
+    def choose_file(self, file: Path) -> None:
+        """Choose a file to play as the Source, in place of one that plays."""
+        self._engine.stop_file()
+        with self._lock:
+            self._file = file
+
+    def play_file(self) -> None:
+        with self._lock:
+            file = self._file
+        if not self._is_set_up():
+            raise ValueError("Finish the setup first")
+        if file is None:
+            raise ValueError("Choose a file first")
+        if not file.is_file():
+            raise ValueError(f"{file.name} is not there any more")
+        # Not under the lock: it takes a second, and the window goes on asking for the state.
+        self._engine.play_file(file)
+
+    def stop_file(self) -> None:
+        self._engine.stop_file()
 
     def add_dub(self, language: str) -> None:
         if language not in LANGUAGES:

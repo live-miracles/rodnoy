@@ -20,6 +20,8 @@ encoder or vMix ──SRT──► MediaMTX ──► rodnoy
    vMix: Add Input → SRT → srt://<rodnoy-pc>:8890?streamid=read:<language>
 ```
 
+To try rodnoy without a live feed, choose a sound or video file under **Test file** on the Dubs screen and play it. It is sent on a loop in place of the Source, and is refused while a live Source is connected.
+
 vMix does the rest: ducking the Source under the Dub, auto-gain and noise suppression.
 
 The Term list travels between PCs as a CSV file: a `term` column, `variants` separated by semicolons, one column per language code (`ru`), and optionally `ru pronunciation`.

@@ -4,13 +4,15 @@ import contextlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
+from pathlib import Path
 from threading import Lock
 
-from rodnoy import paths
+from rodnoy import paths, player
 from rodnoy.dub import Dub, DubEvent
 from rodnoy.language_guard import LanguageGuard
 from rodnoy.listener import Listener, Utterance
 from rodnoy.mediamtx import SOURCE_PATH, MediaMtx
+from rodnoy.player import FilePlayer
 from rodnoy.recognise import Recogniser, SpeechDetector
 from rodnoy.sender import Sender
 from rodnoy.settings import Settings
@@ -29,6 +31,12 @@ class Programs:
 
     def source(self, url: str) -> SourceReader:
         return SourceReader(paths.FFMPEG, url)
+
+    def is_published(self, url: str) -> bool:
+        return player.is_published(paths.FFMPEG, url)
+
+    def player(self, file: Path, url: str) -> FilePlayer:
+        return FilePlayer(paths.FFMPEG, file, url, paths.HOME / "player.log")
 
     def speech_detector(self) -> SpeechDetector:
         return SpeechDetector()
@@ -67,6 +75,9 @@ class Engine:
         self._source: SourceReader | None = None
         self._listener: Listener | None = None
         self._dubs: dict[str, Dub] = {}
+        # Apart from the other lock, so a file can start and stop while a Dub loads its models.
+        self._player_lock = Lock()
+        self._player: FilePlayer | None = None
 
     def open(self, srt_port: int) -> None:
         """Start receiving on this SRT port, so the Source can connect before any Dub runs."""
@@ -74,9 +85,31 @@ class Engine:
             if self._mediamtx and self._mediamtx.srt_port == srt_port:
                 return
             if self._mediamtx:
+                # The file is sent to the port that is about to close.
+                self.stop_file()
                 self._mediamtx.close()
                 self._mediamtx = None
             self._mediamtx = self._programs.mediamtx(srt_port)
+
+    def play_file(self, file: Path) -> None:
+        """Send a file as the Source, unless a Source is already being sent."""
+        with self._player_lock:
+            mediamtx = self._mediamtx
+            if not mediamtx:
+                raise ValueError("Rodnoy is not receiving on its SRT port")
+            self._close_player()
+            if self._programs.is_published(mediamtx.url("read", SOURCE_PATH)):
+                raise ValueError("A live Source is connected. Stop sending it to play a file.")
+            self._player = self._programs.player(file, mediamtx.url("publish", SOURCE_PATH))
+
+    def stop_file(self) -> None:
+        with self._player_lock:
+            self._close_player()
+
+    def _close_player(self) -> None:
+        if self._player:
+            self._player.close()
+            self._player = None
 
     def start(self, language: str, voice: str, settings: Settings) -> None:
         self.open(settings.srt_port)
@@ -154,11 +187,20 @@ class Engine:
         dub = self._dubs.get(language)
         return dub is not None and dub.connected
 
+    def file_is_playing(self) -> bool:
+        player = self._player
+        return player is not None and player.playing
+
+    def file_error(self) -> str:
+        player = self._player
+        return player.error if player else ""
+
     def close(self) -> None:
         # Waits for a Dub that is stopping, or rodnoy could end before Ollama unloads the model.
         with self._lock:
             for language in list(self._dubs):
                 self._stop(language)
+            self.stop_file()
             if self._mediamtx:
                 self._mediamtx.close()
 

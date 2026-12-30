@@ -500,6 +500,20 @@ nav button.current {
 #dub-list {
   display: contents;
 }
+#file-input {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+#file-input .row {
+  justify-content: space-between;
+  min-height: 34px;
+}
+#file-input p {
+  margin: 0;
+}
 #add-dub {
   flex: none;
   width: 100%;

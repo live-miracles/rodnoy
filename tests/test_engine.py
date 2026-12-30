@@ -1,5 +1,6 @@
 import time
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from queue import SimpleQueue
 from threading import Event, Thread
 from typing import override
@@ -15,6 +16,7 @@ from rodnoy.language_guard import Heard
 from rodnoy.listener import Utterance
 from rodnoy.mediamtx import MediaMtx
 from rodnoy.phrases import WINDOW, Audio
+from rodnoy.player import FilePlayer
 from rodnoy.recognise import Recogniser, SpeechDetector
 from rodnoy.sender import Sender
 from rodnoy.settings import Settings
@@ -111,6 +113,21 @@ class FakeSender(Sender):
         self._log.append("sender closed")
 
 
+class FakePlayer(FilePlayer):
+    def __init__(self, file: Path, url: str) -> None:
+        self.file, self.url = file, url
+        self.closed = False
+
+    @property
+    @override
+    def playing(self) -> bool:
+        return not self.closed
+
+    @override
+    def close(self) -> None:
+        self.closed = True
+
+
 class FakePrograms(Programs):
     def __init__(self) -> None:
         self.log: list[str] = []
@@ -120,6 +137,17 @@ class FakePrograms(Programs):
         self.the_source = FakeSource()
         self.voices: list[FakeVoice] = []
         self.senders: dict[str, FakeSender] = {}
+        self.live_source = False
+        self.players: list[FakePlayer] = []
+
+    @override
+    def is_published(self, url: str) -> bool:
+        return self.live_source
+
+    @override
+    def player(self, file: Path, url: str) -> FilePlayer:
+        self.players.append(FakePlayer(file, url))
+        return self.players[-1]
 
     def _check(self, name: str) -> None:
         if name in self.fails:
@@ -381,3 +409,38 @@ def test_only_another_port_restarts_the_srt_server(show: Show) -> None:
         (8890, True),
         (9000, False),
     ]
+
+
+def test_a_file_is_sent_as_the_source(show: Show) -> None:
+    show.engine.open(8890)
+
+    show.engine.play_file(Path("talk.wav"))
+
+    [player] = show.programs.players
+    assert player.file == Path("talk.wav")
+    assert "publish:source" in player.url
+    assert show.engine.file_is_playing()
+
+
+def test_a_file_is_not_played_over_a_live_source(show: Show) -> None:
+    show.engine.open(8890)
+    show.programs.live_source = True
+
+    with pytest.raises(ValueError, match="live Source"):
+        show.engine.play_file(Path("talk.wav"))
+
+    assert show.programs.players == []
+
+
+@pytest.mark.parametrize("ending", ["stop_file", "close", "another port"])
+def test_a_played_file_is_stopped(show: Show, ending: str) -> None:
+    show.engine.open(8890)
+    show.engine.play_file(Path("talk.wav"))
+
+    if ending == "another port":
+        show.engine.open(9000)
+    else:
+        getattr(show.engine, ending)()
+
+    assert show.programs.players[0].closed
+    assert not show.engine.file_is_playing()
