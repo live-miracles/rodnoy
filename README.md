@@ -61,6 +61,7 @@ While working on it, run `.\dev` instead. A saved page file (`web/`) reloads the
 | Lint the page                                                               | `npm run lint`                                       |
 | Type check                                                                  | `uv run ty check`                                    |
 | Test                                                                        | `uv run pytest`                                      |
+| See the window in any state                                                 | `uv run scripts/screenshots.py --help`               |
 | Build the installer (needs [Inno Setup](https://jrsoftware.org/isinfo.php)) | `installer/build.ps1`                                |
 | Pick up new Voices                                                          | `uv run scripts/update_voices.py path/to/ffmpeg.exe` |
 | Measure delay, GPU and models                                               | `uv run scripts/measure.py --help`                   |

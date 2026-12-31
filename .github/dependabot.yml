@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    ignore:
+      # Has no wheel for Windows, which fails the update of every other package too.
+      - dependency-name: nvidia-cublas-cu12
+        versions:
+          - 12.9.3.13
     groups:
       minor-and-patch:
         update-types:

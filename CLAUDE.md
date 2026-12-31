@@ -2,6 +2,7 @@
 
 - `GLOSSARY.md`: the project's terms, used in code, UI and issues.
 - `docs/adr/`: decisions and why. Read the ones that touch the area, and say so when you contradict one.
+- `scripts/screenshots.py`: see the window in any state. Use it after changing `src/rodnoy/web/`. Its states are the scenes in `tests/fake_window.py`, which `tests/test_page.py` shares.
 - `docs/agents/issue-tracker.md`: GitHub Issues and triage labels. The work is planned there, in build order.
 
 Rodnoy supports Windows only. Code must run there; develop on any OS.

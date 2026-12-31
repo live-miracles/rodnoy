@@ -26,6 +26,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "playwright>=1.66.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
     "ty>=1.5.0",
@@ -43,6 +44,10 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ty.src]
 include = ["src", "tests", "scripts"]
+
+[tool.ty.environment]
+# scripts/screenshots.py shares fake_window.py with the tests.
+root = ["src", "tests"]
 
 [tool.ty.rules]
 # Warnings fail the check too, so nothing is left half-reported.
