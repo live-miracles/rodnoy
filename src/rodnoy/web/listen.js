@@ -13,7 +13,8 @@ const heard = {
   dub: { audio: new Audio(), ...SILENT },
 };
 
-const chosenDevice = () => devices.find((device) => device.label === headphones);
+const chosenDevice = () =>
+  devices.find((device) => device.label === headphones);
 
 async function loadDevices() {
   const all = await navigator.mediaDevices.enumerateDevices();
@@ -31,7 +32,10 @@ async function loadDevices() {
   }
 }
 
-navigator.mediaDevices.addEventListener("devicechange", loadDevices);
+navigator.mediaDevices.addEventListener(
+  "devicechange",
+  () => void loadDevices(),
+);
 
 function stop(sound) {
   sound.connection?.close();
@@ -63,7 +67,7 @@ async function listen(sound, path, url) {
     stop(sound);
     return showMessage(`Cannot play on ${headphones}: ${error.message}`);
   }
-  if (sound.url === url) connect(sound);
+  if (sound.url === url) void connect(sound);
 }
 
 /** Get the sound from MediaMTX, again and again until it is there or no longer wanted. */
@@ -78,7 +82,9 @@ async function connect(sound) {
     connection.close();
     if (sound.connection !== connection) return;
     sound.connected = false;
-    setTimeout(() => sound.connection === connection && connect(sound), RETRY_MS);
+    setTimeout(() => {
+      if (sound.connection === connection) void connect(sound);
+    }, RETRY_MS);
   };
   connection.addTransceiver("audio", { direction: "recvonly" });
   connection.ontrack = ({ streams }) => {
@@ -90,7 +96,8 @@ async function connect(sound) {
   connection.onconnectionstatechange = () => {
     if (sound.connection !== connection) return;
     if (connection.connectionState === "connected") sound.connected = true;
-    if (["disconnected", "failed"].includes(connection.connectionState)) retry();
+    if (["disconnected", "failed"].includes(connection.connectionState))
+      retry();
   };
   try {
     await connection.setLocalDescription(await connection.createOffer());
@@ -101,7 +108,10 @@ async function connect(sound) {
       body: connection.localDescription.sdp,
     });
     if (!response.ok) return retry();
-    await connection.setRemoteDescription({ type: "answer", sdp: await response.text() });
+    await connection.setRemoteDescription({
+      type: "answer",
+      sdp: await response.text(),
+    });
   } catch {
     retry();
   }
@@ -109,7 +119,8 @@ async function connect(sound) {
 
 const gathered = (connection) =>
   new Promise((resolve) => {
-    const check = () => connection.iceGatheringState === "complete" && resolve();
+    const check = () =>
+      connection.iceGatheringState === "complete" && resolve();
     connection.addEventListener("icegatheringstatechange", check);
     check();
   });
@@ -119,11 +130,15 @@ function listenRow(kind, path, url, name) {
   const active = sound.path === path;
   const waiting = active && !sound.connected;
   const label = `${active ? "Stop listening" : "Listen"} to ${name}`;
-  const button = iconButton("headphones", waiting ? `${label}, waiting for sound…` : label, {
-    className: active ? `quiet on ${waiting ? "waiting" : ""}` : "quiet",
-    ariaPressed: String(active),
-    onclick: () => (active ? stop(sound) : listen(sound, path, url)),
-  });
+  const button = iconButton(
+    "headphones",
+    waiting ? `${label}, waiting for sound…` : label,
+    {
+      className: active ? `quiet on ${waiting ? "waiting" : ""}` : "quiet",
+      ariaPressed: String(active),
+      onclick: () => (active ? stop(sound) : listen(sound, path, url)),
+    },
+  );
   if (!active) return [button];
   const volume = element("input", {
     type: "range",
@@ -134,7 +149,8 @@ function listenRow(kind, path, url, name) {
     oninput: () => {
       sound.audio.volume = volume.value / 100;
       // Every Dub shows the same volume.
-      for (const other of document.querySelectorAll(`.volume-${kind}`)) other.value = volume.value;
+      for (const other of document.querySelectorAll(`.volume-${kind}`))
+        other.value = volume.value;
     },
     onchange: () => call("set_volume", kind, Number(volume.value)),
   });
@@ -147,7 +163,7 @@ function drawRow(kind, path, url, name, possible) {
   if (sound.path === path) {
     if (!possible) stop(sound);
     // The SRT port was changed. There is no address until MediaMTX has started anew.
-    else if (url && sound.url !== url) listen(sound, path, url);
+    else if (url && sound.url !== url) void listen(sound, path, url);
   }
   byId(`listen-${path}`).hidden = !possible;
   draw(`listen-${path}`, [url, sound.path === path, sound.connected], () =>
@@ -169,11 +185,17 @@ export async function drawListening({ source, dubs, settings }) {
     headphones = settings.headphones;
     // On to the new headphones, or silent if there are none.
     for (const sound of Object.values(heard))
-      if (sound.path) listen(sound, sound.path, sound.url);
+      if (sound.path) void listen(sound, sound.path, sound.url);
   }
   drawRow("source", "source", source.listen, "the Source", true);
   for (const dub of dubs)
-    drawRow("dub", dub.language, dub.listen, `the ${dub.name} Dub`, dub.status === "running");
+    drawRow(
+      "dub",
+      dub.language,
+      dub.listen,
+      `the ${dub.name} Dub`,
+      dub.status === "running",
+    );
   if (!dubs.some((dub) => dub.language === heard.dub.path)) stop(heard.dub);
   drawHeadphones();
 }
@@ -193,4 +215,5 @@ function drawHeadphones() {
   if (drawn) byId("headphones").value = headphones;
 }
 
-byId("headphones").onchange = (event) => call("choose_headphones", event.target.value);
+byId("headphones").onchange = (event) =>
+  call("choose_headphones", event.target.value);

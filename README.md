@@ -2,7 +2,7 @@
 
 Local AI dubbing of a live programme. Rodnoy listens to a live **Source** over SRT, recognises the speech, translates it and speaks the translation, sending one **Dub** per language over SRT, ready to add as an input in vMix. All models run on your own Windows PC: nothing goes to a cloud service.
 
-*Родной язык*: "native language" in Russian.
+_Родной язык_: "native language" in Russian.
 
 **Status: early.** English to Russian works, 2–3 s behind the end of each phrase on a Quadro RTX 4000. It has not been used in a show yet.
 
@@ -42,25 +42,28 @@ Everything is kept in `%LOCALAPPDATA%\rodnoy`. To set up a PC without internet, 
 
 ## Develop
 
-Install [uv](https://docs.astral.sh/uv/), then:
+Install [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 26, which only the checks need, then:
 
 ```sh
 uv sync --extra models                # speech recognition and CUDA included
+npm ci                                # Biome and oxlint, for the checks
 git config core.hooksPath .githooks   # format, lint and type check before each commit
 uv run rodnoy                         # its Setup screen gets the other parts
 ```
 
 While working on it, run `.\dev` instead. A saved page file (`web/`) reloads the page, and Dubs carry on; a saved Python file restarts rodnoy. Ctrl+C ends it.
 
-| Task | Command |
-|---|---|
-| Format | `uv run ruff format` |
-| Lint | `uv run ruff check` |
-| Type check | `uv run ty check` |
-| Test | `uv run pytest` |
-| Build the installer (needs [Inno Setup](https://jrsoftware.org/isinfo.php)) | `installer/build.ps1` |
-| Pick up new Voices | `uv run scripts/update_voices.py path/to/ffmpeg.exe` |
-| Measure delay, GPU and models | `uv run scripts/measure.py --help` |
+| Task                                                                        | Command                                              |
+| --------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Format Python                                                               | `uv run ruff format`                                 |
+| Format the page, Markdown, JSON and YAML                                    | `npm run format`                                     |
+| Lint Python                                                                 | `uv run ruff check`                                  |
+| Lint the page                                                               | `npm run lint`                                       |
+| Type check                                                                  | `uv run ty check`                                    |
+| Test                                                                        | `uv run pytest`                                      |
+| Build the installer (needs [Inno Setup](https://jrsoftware.org/isinfo.php)) | `installer/build.ps1`                                |
+| Pick up new Voices                                                          | `uv run scripts/update_voices.py path/to/ffmpeg.exe` |
+| Measure delay, GPU and models                                               | `uv run scripts/measure.py --help`                   |
 
 To release, set the same version in `pyproject.toml` and `src/rodnoy/__init__.py`, run `uv lock`, and push the tag `v<version>`: GitHub Actions publishes the installer, and running copies offer it as an update.
 

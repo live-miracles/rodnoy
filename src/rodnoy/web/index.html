@@ -1,21 +1,27 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
+    <meta charset="utf-8">
     <title>rodnoy</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css">
   </head>
   <body>
     <header>
       <h1><span id="logo"></span><span class="label">rodnoy</span></h1>
       <nav>
-        <button data-screen="dubs" data-icon="dubs" aria-current="page">Dubs</button>
+        <button data-screen="dubs" data-icon="dubs" aria-current="page">
+          Dubs
+        </button>
         <button data-screen="languages" data-icon="languages">Languages</button>
         <button data-screen="terms" data-icon="terms">Term list</button>
         <button data-screen="settings" data-icon="settings">Settings</button>
-        <button data-screen="setup" data-icon="setup" id="setup-tab">Setup</button>
+        <button data-screen="setup" data-icon="setup" id="setup-tab">
+          Setup
+        </button>
       </nav>
-      <p id="source"><span class="light"></span> <span id="source-text" class="label"></span></p>
+      <p id="source">
+        <span class="light"></span> <span id="source-text" class="label"></span>
+      </p>
     </header>
     <div id="content">
       <div id="update" class="row" hidden></div>
@@ -50,7 +56,10 @@
           <div class="page-head">
             <div>
               <h2>Setup</h2>
-              <p>The parts rodnoy needs on this PC. Get them before the day of a show.</p>
+              <p>
+                The parts rodnoy needs on this PC. Get them before the day of a
+                show.
+              </p>
             </div>
           </div>
           <div id="setup-parts" class="card"></div>
@@ -65,7 +74,9 @@
               <h2>Languages</h2>
               <p>Hear and download the Voices of each Target language.</p>
             </div>
-            <label class="inline">Voices for <select id="voice-language"></select></label>
+            <label class="inline"
+              >Voices for <select id="voice-language"></select></label
+            >
             <audio id="sample"></audio>
           </div>
           <div class="table card">
@@ -111,9 +122,14 @@
           <div class="page-head">
             <div>
               <h2>Term list</h2>
-              <p>Words and names that must not be translated. Changes apply from the next phrase on.</p>
+              <p>
+                Words and names that must not be translated. Changes apply from
+                the next phrase on.
+              </p>
             </div>
-            <label class="inline">Spelling in <select id="term-language"></select></label>
+            <label class="inline"
+              >Spelling in <select id="term-language"></select></label
+            >
             <button id="import-terms">Import CSV…</button>
             <button id="export-terms">Export CSV…</button>
             <button id="add-term" class="main"></button>
@@ -125,7 +141,9 @@
                   <th>Term, as spoken</th>
                   <th>Sounds-like variants <small>separated by ;</small></th>
                   <th>Spelling <small>basic form</small></th>
-                  <th>Pronunciation hint <small>if the Voice misreads it</small></th>
+                  <th>
+                    Pronunciation hint <small>if the Voice misreads it</small>
+                  </th>
                   <th></th>
                 </tr>
               </thead>
@@ -148,41 +166,61 @@
               </select>
             </label>
             <label class="setting">
-              <span>Headphones to listen on<small>Rodnoy never plays on the Windows default device.</small></span>
+              <span
+                >Headphones to listen on<small
+                  >Rodnoy never plays on the Windows default device.</small
+                ></span
+              >
               <select id="headphones"></select>
             </label>
           </section>
           <form id="settings-form" class="card">
             <h3>Dubbing</h3>
             <label class="setting">
-              <span>Source language<small>The language the Source is expected to be spoken in.</small></span>
+              <span
+                >Source language<small
+                  >The language the Source is expected to be spoken in.</small
+                ></span
+              >
               <select name="source_language"></select>
             </label>
             <label class="setting">
-              <span>Also translate other languages<small>Once spoken for several seconds.</small></span>
-              <input type="checkbox" name="translate_others" />
+              <span
+                >Also translate other languages<small
+                  >Once spoken for several seconds.</small
+                ></span
+              >
+              <input type="checkbox" name="translate_others">
             </label>
             <label class="setting">
               <span>Translation model<small>Its name in Ollama.</small></span>
-              <input name="ollama_model" required />
+              <input name="ollama_model" required>
             </label>
             <label class="setting">
-              <span>Ollama address<small>On this PC or another one on the network.</small></span>
-              <input name="ollama_url" type="url" required />
+              <span
+                >Ollama address<small
+                  >On this PC or another one on the network.</small
+                ></span
+              >
+              <input name="ollama_url" type="url" required>
             </label>
             <label class="setting">
               <span>SRT port<small>For the Source and every Dub.</small></span>
-              <input name="srt_port" type="number" min="1" max="65535" required />
+              <input name="srt_port" type="number" min="1" max="65535" required>
             </label>
             <div class="row form-end">
-              <p class="hint" id="settings-hint">Stop every Dub to change these settings.</p>
+              <p class="hint" id="settings-hint">
+                Stop every Dub to change these settings.
+              </p>
               <button type="submit" class="main">Save</button>
             </div>
           </form>
           <section class="card">
             <h3>SRT input for the Source</h3>
             <div id="source-details"></div>
-            <p class="hint">Send from vMix or an encoder as SRT caller, with no passphrase.</p>
+            <p class="hint">
+              Send from vMix or an encoder as SRT caller, with no passphrase.
+            </p>
           </section>
         </div>
       </main>

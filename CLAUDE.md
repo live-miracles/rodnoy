@@ -6,11 +6,13 @@
 
 Rodnoy supports Windows only. Code must run there; develop on any OS.
 
-Checks, also run by the pre-commit hook (`git config core.hooksPath .githooks`) and CI:
+CI runs all these checks. The pre-commit hook (`git config core.hooksPath .githooks`) skips `pytest`, so run it yourself:
 
 ```sh
 uv run ruff format
 uv run ruff check
+npm run format # Biome: the page, Markdown, JSON and YAML
+npm run lint   # oxlint: the page
 uv run ty check
 uv run pytest
 ```

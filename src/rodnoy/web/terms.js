@@ -1,5 +1,13 @@
 // The Term list screen, and adding a misheard word from the transcript.
-import { byId, call, draw, element, iconButton, languageOptions, setIcon } from "./dom.js";
+import {
+  byId,
+  call,
+  draw,
+  element,
+  iconButton,
+  languageOptions,
+  setIcon,
+} from "./dom.js";
 import { downloadedLanguages } from "./voices.js";
 
 let terms = [];
@@ -45,7 +53,7 @@ function termRow(term) {
         ariaLabel: label,
         onchange: (event) => {
           change(event.target.value);
-          save();
+          void save();
         },
       }),
     );
@@ -54,15 +62,23 @@ function termRow(term) {
     onclick: () => {
       terms = terms.filter((other) => other !== term);
       drawRows();
-      save();
+      void save();
     },
   });
   return element(
     "tr",
     {},
     input("Term", term.source, (text) => (term.source = text)),
-    input("Variants", term.variants.join("; "), (text) => (term.variants = text.split(";"))),
-    input("Spelling", term.spellings[language] ?? "", (text) => (term.spellings[language] = text)),
+    input(
+      "Variants",
+      term.variants.join("; "),
+      (text) => (term.variants = text.split(";")),
+    ),
+    input(
+      "Spelling",
+      term.spellings[language] ?? "",
+      (text) => (term.spellings[language] = text),
+    ),
     input("Pronunciation hint", term.pronunciations[language] ?? "", (text) => {
       term.pronunciations[language] = text;
     }),
@@ -71,24 +87,33 @@ function termRow(term) {
 }
 
 // A row whose term is not filled in yet stays on the screen but is not saved.
-const save = () => call("save_terms", terms.filter((term) => term.source.trim()));
+const save = () =>
+  call(
+    "save_terms",
+    terms.filter((term) => term.source.trim()),
+  );
 
 setIcon(byId("add-term"), "add", "Add a term");
 byId("term-language").onchange = drawRows;
 byId("add-term").onclick = () => {
-  terms.unshift({ source: "", variants: [], spellings: {}, pronunciations: {} });
+  terms.unshift({
+    source: "",
+    variants: [],
+    spellings: {},
+    pronunciations: {},
+  });
   drawRows();
   byId("term-rows").querySelector("input").focus();
 };
 byId("import-terms").onclick = async () => {
-  if ((await call("import_terms")).done) showTerms();
+  if ((await call("import_terms")).done) void showTerms();
 };
 byId("export-terms").onclick = () => call("export_terms");
 
 /** Offer to add words selected in the Source's text as a variant of a term. */
 export function watchSelection() {
   const bar = byId("variant-bar");
-  document.addEventListener("selectionchange", async () => {
+  const offer = async () => {
     // Choosing the term in the bar must not close it.
     if (bar.contains(document.activeElement)) return;
     const selection = getSelection();
@@ -104,11 +129,14 @@ export function watchSelection() {
     bar.hidden = false;
     const { done, result } = await call("term_list");
     if (!done) return;
-    const names = result.map((term) => term.source).sort((one, other) => one.localeCompare(other));
+    const names = result
+      .map((term) => term.source)
+      .sort((one, other) => one.localeCompare(other));
     byId("variant-term").replaceChildren(
       ...names.map((name) => element("option", { value: name }, name)),
     );
-  });
+  };
+  document.addEventListener("selectionchange", () => void offer());
   bar.onsubmit = async (event) => {
     event.preventDefault();
     const term = byId("variant-term").value;

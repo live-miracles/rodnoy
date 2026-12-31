@@ -6,7 +6,9 @@ let opened = false;
 let lastCheck = 0;
 
 const gigabytes = (bytes) =>
-  bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`;
+  bytes >= 1e9
+    ? `${(bytes / 1e9).toFixed(1)} GB`
+    : `${Math.round(bytes / 1e6)} MB`;
 
 export function drawSetup(state) {
   const { setup, downloads } = state;
@@ -16,7 +18,10 @@ export function drawSetup(state) {
   // Shown by itself only once, or it would pull the Operator back from another screen.
   if (!opened && !setup.ready) byId("setup-tab").click();
   opened = true;
-  if (setup.ollama.status !== "ready" && Date.now() - lastCheck > OLLAMA_CHECK_MS) {
+  if (
+    setup.ollama.status !== "ready" &&
+    Date.now() - lastCheck > OLLAMA_CHECK_MS
+  ) {
     lastCheck = Date.now();
     // Not through call(), which would clear a message the Operator should read.
     window.pywebview.api.check_ollama();
@@ -36,7 +41,11 @@ function parts(setup, downloads) {
     status: download.error ? "missing" : "installing",
   }));
   return [
-    element("h3", {}, setup.ready ? "This PC has everything rodnoy needs" : "Set up this PC"),
+    element(
+      "h3",
+      {},
+      setup.ready ? "This PC has everything rodnoy needs" : "Set up this PC",
+    ),
     ...[...setup.parts, ...voices].map(partRow),
     missing.length
       ? element("button", {
@@ -67,7 +76,8 @@ function partRow({ name, size, status, received, error }) {
 function ollama({ status, model, received, total, error }) {
   const text = {
     checking: "Looking for Ollama…",
-    unreachable: "Ollama does not answer. Install it from ollama.com and start it, or set its address under Settings.",
+    unreachable:
+      "Ollama does not answer. Install it from ollama.com and start it, or set its address under Settings.",
     "no model": `Ollama is running, but does not have the translation model ${model}.`,
     pulling: `Ollama is downloading ${model}.`,
     ready: `Ollama is running and has ${model}.`,
@@ -76,7 +86,9 @@ function ollama({ status, model, received, total, error }) {
     element("h3", {}, "Translation (Ollama)"),
     element("p", {}, text),
     error ? element("p", { className: "error" }, error) : "",
-    status === "pulling" ? element("progress", total ? { max: total, value: received } : {}) : "",
+    status === "pulling"
+      ? element("progress", total ? { max: total, value: received } : {})
+      : "",
     status === "no model"
       ? element("button", {
           className: "main",

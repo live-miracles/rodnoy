@@ -43,7 +43,10 @@ body {
   grid-template-columns: 200px minmax(0, 1fr);
   background: var(--back);
   color: var(--text);
-  font: 13px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font:
+    13px / 1.5 "Segoe UI Variable Text",
+    "Segoe UI",
+    sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -209,7 +212,9 @@ progress::-webkit-progress-value {
   border-radius: 3px;
 }
 progress:indeterminate {
-  background: linear-gradient(90deg, var(--raised) 30%, var(--accent), var(--raised) 70%) 0 0 / 200%;
+  background:
+    linear-gradient(90deg, var(--raised) 30%, var(--accent), var(--raised) 70%)
+    0 0 / 200%;
   animation: slide 1.4s linear infinite;
 }
 progress:indeterminate::-webkit-progress-bar {
@@ -674,7 +679,7 @@ button.waiting svg {
 }
 .address {
   color: var(--quiet);
-  font: 11.5px/1.6 var(--mono);
+  font: 11.5px / 1.6 var(--mono);
   overflow-wrap: anywhere;
   user-select: text;
 }

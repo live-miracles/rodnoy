@@ -4,4 +4,6 @@
 set -e
 uv run --frozen ruff format --check
 uv run --frozen ruff check
+npm run --silent format:check
+npm run --silent lint
 uv run --frozen ty check

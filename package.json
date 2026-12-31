@@ -1,0 +1,23 @@
+{
+  "name": "rodnoy",
+  "description": "Formats and lints the page in src/rodnoy/web. The app itself needs no Node.js.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "oxlint"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^11.20.0 || ^12.0.0",
+      "onFail": "error"
+    }
+  }
+}

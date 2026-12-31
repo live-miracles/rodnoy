@@ -38,26 +38,35 @@ const isLive = (dub) => dub.status === "running" && dub.live;
 function drawLive(dubs) {
   const live = dubs.filter(isLive).map((dub) => dub.language);
   document.body.classList.toggle("live", live.length > 0);
-  if (live.some((language) => !liveDubs.includes(language))) logo.classList.add("hop");
+  if (live.some((language) => !liveDubs.includes(language)))
+    logo.classList.add("hop");
   liveDubs = live;
 }
 
 /** A file played as the Source, to try rodnoy without a live feed. */
 function testFile({ name, playing, error }) {
-  const choose = iconButton("folder", name ? "Choose another Test file" : "Choose a Test file", {
-    className: "quiet",
-    disabled: playing,
-    onclick: () => call("choose_file"),
-  });
-  const button = iconButton(playing ? "stop" : "play", `${playing ? "Stop" : "Play"} ${name}`, {
-    className: playing ? "" : "soft",
-    onclick: async () => {
-      // Starting takes a second, in which a second click would start it anew.
-      button.disabled = true;
-      await call(playing ? "stop_file" : "play_file");
-      button.disabled = false;
+  const choose = iconButton(
+    "folder",
+    name ? "Choose another Test file" : "Choose a Test file",
+    {
+      className: "quiet",
+      disabled: playing,
+      onclick: () => call("choose_file"),
     },
-  });
+  );
+  const button = iconButton(
+    playing ? "stop" : "play",
+    `${playing ? "Stop" : "Play"} ${name}`,
+    {
+      className: playing ? "" : "soft",
+      onclick: async () => {
+        // Starting takes a second, in which a second click would start it anew.
+        button.disabled = true;
+        await call(playing ? "stop_file" : "play_file");
+        button.disabled = false;
+      },
+    },
+  );
   return [
     element(
       "div",
@@ -86,17 +95,30 @@ function sourceState([live, looked, address]) {
 
 /** An SRT address with its copy button. */
 const addressParts = (address) => [
-  element("span", { className: "name address", title: address }, element("bdi", {}, address)),
+  element(
+    "span",
+    { className: "name address", title: address },
+    element("bdi", {}, address),
+  ),
   copyButton("SRT address", address),
 ];
 
 const statusLight = (text, light) =>
-  element("p", { className: `status ${light}` }, element("span", { className: "light" }), text);
+  element(
+    "p",
+    { className: `status ${light}` },
+    element("span", { className: "light" }),
+    text,
+  );
 
 function drawSource(live, looked) {
   const light = document.querySelector("#source .light");
   light.className = `light ${live ? "live" : looked ? "bad" : ""}`;
-  const text = live ? "Source is live" : looked ? "No Source" : "Source not in use";
+  const text = live
+    ? "Source is live"
+    : looked
+      ? "No Source"
+      : "Source not in use";
   byId("source-text").textContent = byId("source").title = text;
 }
 
@@ -110,17 +132,22 @@ const STATUS = {
 function startButton([language, name, status]) {
   const stopped = status === "stopped";
   return [
-    iconButton(stopped ? "play" : "stop", `${stopped ? "Start" : "Stop"} ${name}`, {
-      className: stopped ? "soft" : "",
-      disabled: status === "starting" || status === "stopping",
-      onclick: () => call(stopped ? "start" : "stop", language),
-    }),
+    iconButton(
+      stopped ? "play" : "stop",
+      `${stopped ? "Start" : "Stop"} ${name}`,
+      {
+        className: stopped ? "soft" : "",
+        disabled: status === "starting" || status === "stopping",
+        onclick: () => call(stopped ? "start" : "stop", language),
+      },
+    ),
   ];
 }
 
 function dubCard(dub) {
   let [text, light] = STATUS[dub.status];
-  if (dub.status === "running" && !dub.live) [text, light] = ["Connecting to SRT…", "wait"];
+  if (dub.status === "running" && !dub.live)
+    [text, light] = ["Connecting to SRT…", "wait"];
   const stopped = dub.status === "stopped";
   return [
     stopped
@@ -159,14 +186,18 @@ function dubCard(dub) {
 }
 
 function chosenVoiceTitle(dub) {
-  const voice = installedVoices(dub.language).find(({ key }) => key === dub.voice);
+  const voice = installedVoices(dub.language).find(
+    ({ key }) => key === dub.voice,
+  );
   return voice ? voiceTitle(voice) : dub.voice;
 }
 
 function voiceChoice(dub) {
   const voices = installedVoices(dub.language);
   const more = element("option", { value: "more" }, "Download another Voice…");
-  const none = dub.voice ? null : element("option", { value: "" }, "No Voice chosen");
+  const none = dub.voice
+    ? null
+    : element("option", { value: "" }, "No Voice chosen");
   const select = element(
     "select",
     {
@@ -174,19 +205,24 @@ function voiceChoice(dub) {
       onchange: async (event) => {
         const choice = event.target.value;
         event.target.value = dub.voice;
-        if (choice !== "more") return call("choose_voice", dub.language, choice);
+        if (choice !== "more")
+          return call("choose_voice", dub.language, choice);
         showLanguage(dub.language);
         document.querySelector('[data-screen="languages"]').click();
       },
     },
     none,
-    ...voices.map((voice) => element("option", { value: voice.key }, voiceTitle(voice))),
+    ...voices.map((voice) =>
+      element("option", { value: voice.key }, voiceTitle(voice)),
+    ),
     more,
   );
   select.value = dub.voice;
   // The chosen Voice may not be downloaded on this PC.
   if (select.selectedIndex < 0) {
-    select.prepend(element("option", { value: dub.voice }, `${dub.voice}, not downloaded`));
+    select.prepend(
+      element("option", { value: dub.voice }, `${dub.voice}, not downloaded`),
+    );
     select.value = dub.voice;
   }
   return select;
@@ -204,19 +240,32 @@ function phraseRow(phrase, languages) {
     return element(
       "p",
       { className: "translation" },
-      element("span", { className: "tag", title: languages[language] }, language.toUpperCase()),
+      element(
+        "span",
+        { className: "tag", title: languages[language] },
+        language.toUpperCase(),
+      ),
       element(
         "span",
         {},
         element("span", { lang: language }, dub.text),
         " ",
-        element("span", { className: `note ${skipped ? "warning" : ""}` }, note),
+        element(
+          "span",
+          { className: `note ${skipped ? "warning" : ""}` },
+          note,
+        ),
       ),
     );
   });
   const said = element("p", { className: "said" }, phrase.text);
   const className = phrase.number > newestPhrase ? "phrase new" : "phrase";
-  return element("div", { className }, said, element("div", {}, ...translations));
+  return element(
+    "div",
+    { className },
+    said,
+    element("div", {}, ...translations),
+  );
 }
 
 function emptyTranscript() {
@@ -235,9 +284,15 @@ function drawTranscript(state) {
   if (!selection.isCollapsed && box.contains(selection.anchorNode)) return;
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   const drawn = draw("transcript", state.phrases, (phrases) =>
-    phrases.length ? phrases.map((phrase) => phraseRow(phrase, state.languages)) : [emptyTranscript()],
+    phrases.length
+      ? phrases.map((phrase) => phraseRow(phrase, state.languages))
+      : [emptyTranscript()],
   );
-  if (drawn) newestPhrase = Math.max(newestPhrase, ...state.phrases.map((phrase) => phrase.number));
+  if (drawn)
+    newestPhrase = Math.max(
+      newestPhrase,
+      ...state.phrases.map((phrase) => phrase.number),
+    );
   if (drawn && atEnd) box.scrollTop = box.scrollHeight;
 }
 
@@ -254,7 +309,9 @@ function copyButton(label, value) {
       try {
         await navigator.clipboard.writeText(value);
       } catch {
-        return showMessage(`Could not copy. Select the ${label} and press Ctrl+C.`);
+        return showMessage(
+          `Could not copy. Select the ${label} and press Ctrl+C.`,
+        );
       }
       setIcon(copy, "check", "Copied");
       setTimeout(() => setIcon(copy, "copy", `Copy ${label}`), 1500);
@@ -332,7 +389,7 @@ for (const button of document.querySelectorAll("nav button")) {
       other.ariaCurrent = other === button ? "page" : null;
     for (const screen of document.querySelectorAll(".screen"))
       screen.hidden = screen.id !== button.dataset.screen;
-    if (button.dataset.screen === "terms") showTerms();
+    if (button.dataset.screen === "terms") void showTerms();
   };
 }
 
@@ -388,7 +445,8 @@ async function refresh() {
     await drawVoices(state);
     const taken = state.dubs.map((dub) => dub.language);
     draw("dub-list", taken, () => {
-      if (!taken.length) return [element("p", { className: "no-dubs" }, "Add a Dub to start.")];
+      if (!taken.length)
+        return [element("p", { className: "no-dubs" }, "Add a Dub to start.")];
       return taken.map((language) =>
         element(
           "article",
@@ -398,7 +456,10 @@ async function refresh() {
             { className: "row" },
             element("h3", { className: "name" }, state.languages[language]),
             // Apart, or each phrase would redraw the volume while it is being moved.
-            element("div", { id: `listen-${language}`, className: "row listen" }),
+            element("div", {
+              id: `listen-${language}`,
+              className: "row listen",
+            }),
             element("div", { id: `start-${language}`, className: "parts" }),
           ),
           element("div", { id: `dub-${language}`, className: "parts" }),
@@ -408,7 +469,11 @@ async function refresh() {
     // Each on its own, so a Dub that speaks does not close another's open list of Voices.
     for (const dub of state.dubs) {
       const installed = installedVoices(dub.language).length;
-      draw(`start-${dub.language}`, [dub.language, dub.name, dub.status], startButton);
+      draw(
+        `start-${dub.language}`,
+        [dub.language, dub.name, dub.status],
+        startButton,
+      );
       draw(`dub-${dub.language}`, [dub, installed], () => dubCard(dub));
     }
     await drawListening(state);
@@ -431,10 +496,10 @@ async function refresh() {
 
 async function open() {
   await loadVoices();
-  refresh();
+  void refresh();
 }
 
 watchSelection();
 // pywebview makes `api` first and puts the functions in it later, just before its event.
-if (window.pywebview?.api?.state) open();
-else addEventListener("pywebviewready", open, { once: true });
+if (window.pywebview?.api?.state) void open();
+else addEventListener("pywebviewready", () => void open(), { once: true });
