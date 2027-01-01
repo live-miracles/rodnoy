@@ -277,6 +277,22 @@ def test_a_wrong_setting_is_refused(app: App, wrong: dict[str, object]) -> None:
         app.save_settings(wrong)
 
 
+def test_the_subject_of_the_talk_is_kept_and_can_be_cleared(app: App) -> None:
+    app.save_settings({"subject": " yoga  and meditation "})
+    assert app.state()["settings"]["subject"] == "yoga and meditation"
+
+    app.save_settings({"subject": ""})
+    assert app.state()["settings"]["subject"] == ""
+
+
+def test_the_polite_form_can_be_turned_off(app: App) -> None:
+    assert app.state()["settings"]["polite"] is True
+
+    app.save_settings({"polite": False})
+
+    assert app.state()["settings"]["polite"] is False
+
+
 def test_a_dub_can_be_added_and_removed(app: App) -> None:
     app.add_dub("de")
     assert [dub["name"] for dub in app.state()["dubs"]] == ["Russian", "German"]

@@ -133,7 +133,12 @@ class Engine:
         self, language: str, voice: str, settings: Settings, url: str
     ) -> tuple[Dub, Recogniser]:
         translator = Translator(
-            settings.ollama_url, settings.ollama_model, settings.source_language, language
+            settings.ollama_url,
+            settings.ollama_model,
+            settings.source_language,
+            language,
+            settings.subject,
+            settings.polite,
         )
         with ThreadPoolExecutor() as pool:
             loading_voice = pool.submit(self._programs.voice, voice)

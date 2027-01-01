@@ -38,7 +38,7 @@ The Term list travels between PCs as a CSV file: a `term` column, `variants` sep
 
 Run `rodnoy-setup-….exe` from the [latest release](https://github.com/live-miracles/rodnoy/releases/latest). On first start, the Setup screen downloads about 4 GB. Do this before the day of a show.
 
-The translation model is Tencent's Hy-MT3 7B (5.2 GB), which the Setup screen asks Ollama to download. Another one can be set under **Settings**; a PC that already has settings keeps its model until it is changed there. With Hy-MT, rodnoy says that the talk is on yoga and meditation (`_SUBJECT` in `translate.py`).
+The translation model is Tencent's Hy-MT3 7B (5.2 GB), which the Setup screen asks Ollama to download. Another one can be set under **Settings**; a PC that already has settings keeps its model until it is changed there. Set the **Subject of the talk** there too, such as “yoga and meditation”: it helps the model choose the right words. Another switch there chooses between the polite and the familiar “you”, such as “вы” and “ты”.
 
 Everything is kept in `%LOCALAPPDATA%\rodnoy`. To set up a PC without internet, install rodnoy there and copy that folder from a PC that is set up; Ollama and its model are separate. If something goes wrong, `rodnoy.log` in that folder says more.
 

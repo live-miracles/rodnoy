@@ -448,6 +448,10 @@ def _changed(settings: Settings, changes: Mapping[str, object]) -> Settings:
                 changed = replace(changed, ollama_url=value.strip())
             case "ollama_model", str() if value.strip():
                 changed = replace(changed, ollama_model=value.strip())
+            case "subject", str():
+                changed = replace(changed, subject=" ".join(value.split()))
+            case "polite", bool():
+                changed = replace(changed, polite=value)
             case "source_language", str() if value in LANGUAGES:
                 changed = replace(changed, source_language=value)
             case "translate_others", bool():

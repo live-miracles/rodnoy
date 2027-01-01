@@ -137,12 +137,25 @@ def test_arabic_is_asked_for_without_dialect(ollama: FakeOllama, model: str) -> 
 
 
 @pytest.mark.parametrize("model", ["hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M", "qwen3:8b"])
-def test_the_audience_is_addressed_politely(ollama: FakeOllama, model: str) -> None:
-    ollama.replies = ["Привет."]
+def test_the_audience_is_addressed_politely_or_familiarly(ollama: FakeOllama, model: str) -> None:
+    ollama.replies = ["Привет.", "Привет."]
 
     Translator(ollama.url, model, "en", "ru").translate("Hello.", TERMS)
+    Translator(ollama.url, model, "en", "ru", polite=False).translate("Hello.", TERMS)
 
     assert "“вы”" in prompt_of(ollama.requests[0])
+    assert "“ты”" in prompt_of(ollama.requests[1])
+
+
+@pytest.mark.parametrize("model", ["hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M", "qwen3:8b"])
+def test_the_subject_of_the_talk_is_given(ollama: FakeOllama, model: str) -> None:
+    ollama.replies = ["Привет.", "Привет."]
+
+    Translator(ollama.url, model, "en", "ru", "sea birds").translate("Hello.", TERMS)
+    Translator(ollama.url, model, "en", "ru").translate("Hello.", TERMS)
+
+    assert "a live talk on sea birds" in prompt_of(ollama.requests[0])
+    assert "a live talk on" not in prompt_of(ollama.requests[1])
 
 
 def test_an_ollama_error_is_reported(ollama: FakeOllama) -> None:

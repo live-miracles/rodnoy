@@ -20,10 +20,9 @@ _LOAD_TIMEOUT = 180
 
 # Tencent's translation models know their own prompts and no system message.
 _HY_MT = "hy-mt"
-# The subject decides what a word means: without it, “breath” became “exhalation” in Russian.
-_SUBJECT = "a live talk on yoga and meditation"
 # How to say “you” to an audience. Without it, a model mixes polite and familiar forms.
 _POLITE_YOU = {"de": "Sie", "fr": "vous", "it": "voi", "ru": "вы"}
+_FAMILIAR_YOU = {"de": "du", "fr": "tu", "it": "tu", "ru": "ты"}
 # Without it, a model may answer in a dialect.
 _FORMAL_ARABIC = "formal Modern Standard Arabic (الفصحى), no dialect"
 
@@ -37,11 +36,22 @@ class TranslationError(Exception):
 class Translator:
     """Translates one Target language and remembers the last few phrases as context."""
 
-    def __init__(self, url: str, model: str, source_language: str, target_language: str) -> None:
+    def __init__(
+        self,
+        url: str,
+        model: str,
+        source_language: str,
+        target_language: str,
+        subject: str = "",
+        polite: bool = True,
+    ) -> None:
         self._url = url.rstrip("/")
         self._model = model
         self._source = source_language
         self._target = target_language
+        # Decides what a word means: without it, “breath” became “exhalation” in Russian.
+        self._talk = f"a live talk on {subject}" if subject else "a live talk"
+        self._you = (_POLITE_YOU if polite else _FAMILIAR_YOU).get(target_language)
         self._context: deque[tuple[str, str]] = deque(maxlen=_CONTEXT_PHRASES)
 
     def load(self) -> None:
@@ -87,14 +97,14 @@ class Translator:
             return [{"role": "user", "content": self._hy_mt_prompt(text, known)}]
         target = language_name(self._target)
         system = (
-            f"You are a simultaneous interpreter at a live talk. Translate what the speaker says "
+            f"You are a simultaneous interpreter at {self._talk}. Translate what the speaker says "
             f"from {language_name(source)} into {target}. Use natural spoken {target}, as short as "
             "the meaning allows, because it is read aloud while the speaker goes on. A phrase may "
             "be an unfinished sentence: translate only what is there. "
             f"Reply with the {target} translation alone, without notes or quotation marks."
         )
-        if (you := _POLITE_YOU.get(self._target)) is not None:
-            system += f" Always address the audience as “{you}”."
+        if self._you is not None:
+            system += f" Always address the audience as “{self._you}”."
         if self._target == "ar":
             system += f" Write {_FORMAL_ARABIC}."
         if known:
@@ -121,11 +131,11 @@ class Translator:
         if self._context:
             said = " ".join(source_text for source_text, _ in self._context)
             prompt += (
-                f"[Background Information]\nThis is {_SUBJECT}. The speaker just said: {said}\n\n"
+                f"[Background Information]\nThis is {self._talk}. The speaker just said: {said}\n\n"
             )
-        style = f"accurate and natural, as said in {_SUBJECT}"
-        if (you := _POLITE_YOU.get(self._target)) is not None:
-            style += f", always addressing the audience as “{you}”"
+        style = f"accurate and natural, as said in {self._talk}"
+        if self._you is not None:
+            style += f", always addressing the audience as “{self._you}”"
         if self._target == "ar":
             style += f", {_FORMAL_ARABIC}"
         if any(letter.isdigit() for letter in text):

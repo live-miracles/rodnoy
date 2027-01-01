@@ -92,7 +92,14 @@ def compare_models(text: Path, models: Sequence[str]) -> None:
     seconds: dict[str, list[float]] = defaultdict(list)
     translations: dict[str, list[str]] = {phrase: [] for phrase in phrases}
     for model in models:
-        translator = Translator(settings.ollama_url, model, settings.source_language, "ru")
+        translator = Translator(
+            settings.ollama_url,
+            model,
+            settings.source_language,
+            "ru",
+            settings.subject,
+            settings.polite,
+        )
         translator.load()
         missing = 0
         for phrase in phrases:

@@ -365,6 +365,8 @@ byId("settings-form").onsubmit = async (event) => {
     translate_others: form.translate_others.checked,
     ollama_url: form.ollama_url.value,
     ollama_model: form.ollama_model.value,
+    subject: form.subject.value,
+    polite: form.polite.checked,
     srt_port: Number(form.srt_port.value),
   });
   if (done) settingsFilled = false;

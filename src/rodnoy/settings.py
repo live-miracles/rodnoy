@@ -22,6 +22,10 @@ class Settings:
     source_language: str = "en"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M"
+    # What the talk is about, which helps the translation model choose the right words.
+    subject: str = ""
+    # Whether a Dub addresses the audience politely, such as with “вы” and not “ты”.
+    polite: bool = True
     srt_port: int = 8890
     # Also translate speech in other languages than the Source language.
     translate_others: bool = False
