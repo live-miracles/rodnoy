@@ -104,6 +104,9 @@ class FakeEngine:
     def listen_url(self, path: str) -> str:
         return f"{_ADDRESS}listen/{path}"
 
+    def preview_url(self) -> str:
+        return f"{_ADDRESS}preview/source"
+
     def close(self) -> None:
         pass
 
@@ -339,7 +342,10 @@ def _serve(route: Route) -> None:
     """Answer with a file of the page; nothing reaches the network."""
     url = route.request.url
     file = WEB / (url.removeprefix(_ADDRESS) or "index.html")
-    if url.startswith(_ADDRESS) and file.is_file():
+    if url.startswith((f"{_ADDRESS}listen/", f"{_ADDRESS}preview/")):
+        # No sound or picture; the page tries again, as while MediaMTX has none yet.
+        route.fulfill(status=204)
+    elif url.startswith(_ADDRESS) and file.is_file():
         route.fulfill(body=file.read_bytes(), content_type=f"{_TYPES[file.suffix]}; charset=utf-8")
     else:
         route.fulfill(status=404)

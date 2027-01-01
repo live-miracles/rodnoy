@@ -113,3 +113,30 @@ def test_ducking_is_changed_and_a_wrong_value_goes_back(browser: Browser) -> Non
 
         window.page.locator("#ducking").click()
         expect(level).to_be_hidden()
+
+
+def test_the_source_is_seen_and_metered_without_headphones(browser: Browser) -> None:
+    with open_window(browser, "live") as window:
+        asked: list[str] = []
+        window.page.on("request", lambda request: asked.append(request.url))
+        window.settle()
+        window.page.wait_for_timeout(500)
+
+        expect(window.page.locator("#preview-meter")).to_be_visible()
+        assert {url.rpartition("localhost/")[2] for url in asked} >= {
+            "listen/source",
+            "preview/source",
+        }
+        # A Dub is only received to be heard, and there is nothing to hear it on.
+        assert not any(url.endswith("listen/ru") for url in asked)
+
+
+def test_the_preview_goes_with_the_source(browser: Browser) -> None:
+    with open_window(browser, "idle") as window:
+        window.settle()
+        expect(window.page.locator("#preview")).to_be_hidden()
+
+        window.backend.engine.source_live = True
+
+        expect(window.page.locator("#preview")).to_be_visible()
+        expect(window.page.locator("#source-text")).to_have_text("Source is live")

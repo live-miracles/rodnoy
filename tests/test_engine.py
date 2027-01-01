@@ -316,6 +316,15 @@ def test_vmix_sees_that_a_dub_stops_before_its_voice_closes(show: Show) -> None:
     assert not show.engine.source_is_live()
 
 
+def test_a_sent_source_is_live_before_any_dub_reads_it(show: Show) -> None:
+    show.engine.open(Settings().srt_port)
+    assert not show.engine.source_is_live()
+
+    show.programs.servers[0].live_source = True
+
+    assert show.engine.source_is_live()
+
+
 def test_only_the_last_dub_releases_the_translation_model(show: Show) -> None:
     show.start("ru")
     show.start("de")

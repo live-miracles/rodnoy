@@ -18,6 +18,8 @@ _RESTART_SECONDS = 1
 _ANSWER_SECONDS = 5
 
 _log = logging.getLogger(__name__)
+# A proxy set in Windows must not stand between rodnoy and its own MediaMTX.
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 class MediaMtxError(Exception):
@@ -57,10 +59,14 @@ class MediaMtx:
         """Where the window gets the sound of `path` over WebRTC."""
         return f"http://{self._listen_address}/listen-{path}/whep"
 
+    def preview_url(self) -> str:
+        """Where the window gets a small picture of the Source over WebRTC."""
+        return f"http://{self._listen_address}/preview-{SOURCE_PATH}/whep"
+
     def is_published(self, path: str) -> bool:
         """Whether something is sending to `path`."""
         try:
-            with urllib.request.urlopen(
+            with _direct.open(
                 f"http://{self._api_address}/v3/paths/get/{path}", timeout=_ANSWER_SECONDS
             ) as response:
                 return bool(json.load(response)["online"])
@@ -81,6 +87,23 @@ class MediaMtx:
             "-flush_packets 1 -muxdelay 0 -muxpreload 0 "
             f'-f mpegts "{self.url("publish", "$MTX_PATH")}"'
         )
+        # Apart from the sound, which must not depend on the Source having a picture. Small, as
+        # the GPU is for the models. Browsers take neither HEVC nor B-frames, so it is always
+        # encoded anew. Looking at the Source for 1 s rather than ffmpeg's 5 s shows the picture
+        # sooner, and it still waits for the first whole picture.
+        copy_picture = (
+            f'"{ffmpeg.as_posix()}" -nostdin -loglevel error -fflags nobuffer -flags low_delay '
+            f'-analyzeduration 1000000 -i "{self.url("read", SOURCE_PATH)}" -an -map 0:V:0 '
+            "-vf scale=320:180:force_original_aspect_ratio=decrease:force_divisible_by=2,fps=15 "
+            "-c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 15 "
+            "-flush_packets 1 -muxdelay 0 -muxpreload 0 "
+            f'-f mpegts "{self.url("publish", "$MTX_PATH")}"'
+        )
+        on_demand = {
+            # Runs only while someone listens or looks.
+            "runOnDemandRestart": True,
+            "runOnDemandCloseAfter": "1s",
+        }
         return {
             "logLevel": "info",
             "logDestinations": ["stdout"],
@@ -100,12 +123,8 @@ class MediaMtx:
             "webrtcIPsFromInterfaces": False,
             "webrtcAdditionalHosts": ["127.0.0.1"],
             "paths": {
-                "~^listen-(.+)$": {
-                    # Runs only while someone listens.
-                    "runOnDemand": copy_sound,
-                    "runOnDemandRestart": True,
-                    "runOnDemandCloseAfter": "1s",
-                },
+                "~^listen-(.+)$": {"runOnDemand": copy_sound, **on_demand},
+                f"preview-{SOURCE_PATH}": {"runOnDemand": copy_picture, **on_demand},
                 "all_others": {},
             },
         }

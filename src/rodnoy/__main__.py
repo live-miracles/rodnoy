@@ -126,8 +126,11 @@ def main() -> None:
     if "RODNOY_UV" in os.environ:
         # Only when installed: the launcher sets this, and a repository updates with git.
         Thread(target=updater.check, daemon=True).start()
-    # Without this the window cannot reach MediaMTX on this same PC over WebRTC.
-    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = "--allow-loopback-in-peer-connection"
+    # The first: without it the window cannot reach MediaMTX on this same PC over WebRTC. The
+    # second: without it the Source's levels stay still until the window is clicked.
+    os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (
+        "--allow-loopback-in-peer-connection --autoplay-policy=no-user-gesture-required"
+    )
     window = webview.create_window(
         f"rodnoy {__version__}",
         str(_PAGE),

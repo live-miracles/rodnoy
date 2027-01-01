@@ -577,6 +577,21 @@ nav button[aria-current] svg {
   gap: 12px;
   padding: 8px 8px 8px 14px;
 }
+#preview {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  height: 108px;
+  margin-right: 4px;
+}
+#preview video {
+  width: 192px;
+  background: #000;
+  border-radius: 6px;
+}
+#preview-meter {
+  height: 100%;
+}
 #source-state {
   flex: 1;
   min-width: 0;

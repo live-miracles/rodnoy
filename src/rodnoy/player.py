@@ -9,14 +9,23 @@ _STOP_SECONDS = 5
 
 
 class FilePlayer:
-    """Sends a file's sound to `url` at the speed it plays, over and over, until closed."""
+    """Sends a file to `url` at the speed it plays, over and over, until closed.
+
+    Its sound is the Source; its picture, if it has one, is only for the window's preview, so it
+    is sent small.
+    """
 
     def __init__(self, ffmpeg: Path, file: Path, url: str, log: Path) -> None:
         self._log_path = log
         self._closed = False
         command = [
             *(ffmpeg, "-loglevel", "error", "-re", "-stream_loop", "-1", "-i", file),
-            *("-vn", "-ac", "1", "-ar", "48000", "-c:a", "aac", "-f", "mpegts", url),
+            # V, unlike v, leaves out the cover picture of a music file.
+            *("-map", "0:a:0", "-map", "0:V:0?"),
+            *("-ac", "2", "-ar", "48000", "-c:a", "aac"),
+            *("-vf", "scale=320:180:force_original_aspect_ratio=decrease:force_divisible_by=2"),
+            *("-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency"),
+            *("-pix_fmt", "yuv420p", "-g", "30", "-f", "mpegts", url),
         ]
         with log.open("wb") as output:
             self._process = processes.start(command, stdin=subprocess.PIPE, stderr=output)

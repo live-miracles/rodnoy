@@ -11,7 +11,7 @@ from rodnoy import paths
 from rodnoy.dub import Dub, DubEvent
 from rodnoy.language_guard import LanguageGuard
 from rodnoy.listener import Listener, Utterance
-from rodnoy.mediamtx import SOURCE_PATH, MediaMtx
+from rodnoy.mediamtx import SOURCE_PATH, MediaMtx, MediaMtxError
 from rodnoy.player import FilePlayer
 from rodnoy.recognise import Recogniser, SpeechDetector
 from rodnoy.sender import Sender
@@ -69,7 +69,6 @@ class Engine:
         self._lock = Lock()
         self._mediamtx: MediaMtx | None = None
         self._recogniser: Recogniser | None = None
-        self._source: SourceReader | None = None
         self._listener: Listener | None = None
         self._dubs: dict[str, Dub] = {}
         # Apart from the other lock, so a file can start and stop while a Dub loads its models.
@@ -118,9 +117,8 @@ class Engine:
             # A new dict, because the Listener's thread may be reading the old one.
             self._dubs = {**self._dubs, language: dub}
             if not self._listener:
-                self._source = self._programs.source(self._mediamtx.url("read", SOURCE_PATH))
                 self._listener = Listener(
-                    self._source,
+                    self._programs.source(self._mediamtx.url("read", SOURCE_PATH)),
                     self._programs.speech_detector,
                     recogniser,
                     LanguageGuard(settings.source_language, settings.translate_others),
@@ -172,7 +170,6 @@ class Engine:
         if not self._dubs and self._listener:
             self._listener.close()
             self._listener = None
-            self._source = None
         self._release_if_unused(dub.translator)
 
     def _release_if_unused(self, translator: Translator) -> None:
@@ -182,13 +179,24 @@ class Engine:
 
     # The window asks for these many times a second, so they must not wait for the lock.
     def source_is_live(self) -> bool:
-        source = self._source
-        return source is not None and source.connected
+        """Whether a Source is being sent, whether or not a Dub reads it."""
+        mediamtx = self._mediamtx
+        if not mediamtx:
+            return False
+        try:
+            return mediamtx.is_published(SOURCE_PATH)
+        except MediaMtxError:
+            return False
 
     def listen_url(self, path: str) -> str:
         """Where the window can hear the Source or a Dub, or nothing while the port is closed."""
         mediamtx = self._mediamtx
         return mediamtx.listen_url(path) if mediamtx else ""
+
+    def preview_url(self) -> str:
+        """Where the window can see the Source, or nothing while the port is closed."""
+        mediamtx = self._mediamtx
+        return mediamtx.preview_url() if mediamtx else ""
 
     def dub_is_live(self, language: str) -> bool:
         dub = self._dubs.get(language)

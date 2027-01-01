@@ -36,6 +36,7 @@ class DubEngine(Protocol):
     def file_error(self) -> str: ...
     def dub_is_live(self, language: str) -> bool: ...
     def listen_url(self, path: str) -> str: ...
+    def preview_url(self) -> str: ...
     def close(self) -> None: ...
 
 
@@ -94,6 +95,8 @@ class App:
         host, port = local_address(), self._settings.srt_port
         server = f"srt://{host}:{port}?streamid="
         source_id = f"publish:{SOURCE_PATH}"
+        # Not under the lock, as this asks MediaMTX.
+        source_live = self._engine.source_is_live()
         with self._lock:
             return {
                 "problems": [
@@ -102,12 +105,13 @@ class App:
                     if problem
                 ],
                 "source": {
-                    "live": self._engine.source_is_live(),
+                    "live": source_live,
                     "address": f"{server}{source_id}",
                     "host": host,
                     "port": port,
                     "stream_id": source_id,
                     "listen": self._engine.listen_url(SOURCE_PATH),
+                    "preview": self._engine.preview_url(),
                 },
                 "file": {
                     "name": self._file.name if self._file else "",

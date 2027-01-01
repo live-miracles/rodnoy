@@ -1,8 +1,8 @@
 // Listening to the Source and one Dub on the Operator's headphones.
 
 import { byId, call, draw, element, iconButton, showMessage } from "./dom.js";
+import { receive } from "./receive.js";
 
-const RETRY_MS = 1000;
 let devices = [];
 let headphones = "";
 
@@ -11,7 +11,8 @@ const heard = { source: "", dub: "" };
 const volumes = { source: 1, dub: 1 };
 /**
  * The sound of the Source and each Dub that is live, by its path. All are received all the time,
- * and the ones not listened to are muted, so that listening starts at once.
+ * and the ones not listened to are muted, so that listening starts at once. The Source is also
+ * received without headphones, for its levels.
  */
 const lines = new Map();
 
@@ -25,7 +26,10 @@ let ducking = { ducking: false };
 // Only measures: it plays on no device.
 let meters = null;
 
-const connectedTo = (path) => lines.get(path)?.connected ?? false;
+const connectedTo = (path) => lines.get(path)?.received?.connected ?? false;
+
+/** The sound of the Source or a Dub, while it is received. */
+export const soundOf = (path) => lines.get(path)?.audio.srcObject ?? null;
 
 const chosenDevice = () =>
   devices.find((device) => device.label === headphones);
@@ -40,11 +44,9 @@ async function loadDevices() {
       deviceId !== "default" &&
       deviceId !== "communications",
   );
-  if (!chosenDevice()) {
-    const listened = heard.source || heard.dub;
+  if (!chosenDevice() && (heard.source || heard.dub)) {
     stopAll();
-    if (listened)
-      showMessage(`Listening has stopped: ${headphones} is not connected.`);
+    showMessage(`Listening has stopped: ${headphones} is not connected.`);
   }
 }
 
@@ -57,9 +59,7 @@ function closeLine(path) {
   const line = lines.get(path);
   if (!line) return;
   lines.delete(path);
-  line.connection?.close();
-  // So that an attempt under way does not connect again.
-  line.connection = null;
+  line.received?.close();
   line.audio.srcObject = null;
 }
 
@@ -75,7 +75,8 @@ function setSound() {
     const ducked = line.kind === "source" && duck.timer;
     line.audio.volume =
       volumes[line.kind] * (ducked ? 10 ** (duck.db / 20) : 1);
-    line.audio.muted = heard[line.kind] !== line.path;
+    // Without headphones it stays muted, or it would play on the Windows default device.
+    line.audio.muted = !line.onHeadphones || heard[line.kind] !== line.path;
   }
 }
 
@@ -164,81 +165,36 @@ async function openLine(kind, path, url) {
     kind,
     path,
     url,
+    device: chosenDevice()?.deviceId ?? "",
+    onHeadphones: false,
     audio: new Audio(),
-    connection: null,
-    connected: false,
+    received: null,
     failed: false,
   };
   lines.set(path, line);
   setSound();
-  try {
-    await line.audio.setSinkId(chosenDevice().deviceId);
-  } catch (error) {
+  if (line.device) {
+    try {
+      await line.audio.setSinkId(line.device);
+      line.onHeadphones = true;
+    } catch (error) {
+      // It is still received, muted, for the Source's levels.
+      line.failed = true;
+      if (lines.get(path) === line && heard[kind] === path) {
+        stop(kind);
+        showMessage(`Cannot play on ${headphones}: ${error.message}`);
+      }
+    }
     // It may have been closed meanwhile.
     if (lines.get(path) !== line) return;
-    // It stays in the list without a connection, or each refresh would try again.
-    line.failed = true;
-    if (heard[kind] !== path) return;
-    stop(kind);
-    return showMessage(`Cannot play on ${headphones}: ${error.message}`);
+    setSound();
   }
-  if (lines.get(path) === line) void connect(line);
-}
-
-/** Get the sound from MediaMTX, again and again until it is there or no longer wanted. */
-async function connect(line) {
-  const connection = new RTCPeerConnection();
-  line.connection?.close();
-  Object.assign(line, { connection, connected: false });
-  let over = false;
-  const retry = () => {
-    if (over) return;
-    over = true;
-    connection.close();
-    if (line.connection !== connection) return;
-    line.connected = false;
-    setTimeout(() => {
-      if (line.connection === connection) void connect(line);
-    }, RETRY_MS);
-  };
-  connection.addTransceiver("audio", { direction: "recvonly" });
-  connection.ontrack = ({ streams }) => {
-    if (line.connection !== connection) return;
-    line.audio.srcObject = streams[0];
+  line.received = receive(url, "audio", (stream) => {
+    line.audio.srcObject = stream;
     // Rejected when listening stops before the first sound.
     line.audio.play().catch(() => {});
-  };
-  connection.onconnectionstatechange = () => {
-    if (line.connection !== connection) return;
-    if (connection.connectionState === "connected") line.connected = true;
-    if (["disconnected", "failed"].includes(connection.connectionState))
-      retry();
-  };
-  try {
-    await connection.setLocalDescription(await connection.createOffer());
-    await gathered(connection);
-    const response = await fetch(line.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/sdp" },
-      body: connection.localDescription.sdp,
-    });
-    if (!response.ok) return retry();
-    await connection.setRemoteDescription({
-      type: "answer",
-      sdp: await response.text(),
-    });
-  } catch {
-    retry();
-  }
-}
-
-const gathered = (connection) =>
-  new Promise((resolve) => {
-    const check = () =>
-      connection.iceGatheringState === "complete" && resolve();
-    connection.addEventListener("icegatheringstatechange", check);
-    check();
   });
+}
 
 function listenRow(kind, path, url, name) {
   const active = heard[kind] === path;
@@ -275,9 +231,14 @@ function listenRow(kind, path, url, name) {
 
 function drawRow(kind, path, url, name, possible, live) {
   if (heard[kind] === path && !possible) stop(kind);
-  const wanted = url && chosenDevice() && (live || heard[kind] === path);
-  // The SRT port was changed. There is no address until MediaMTX has started anew.
-  if (!wanted || lines.get(path)?.url !== url) closeLine(path);
+  const device = chosenDevice()?.deviceId ?? "";
+  // The Source's levels are shown even without headphones.
+  const wanted =
+    url && (device || kind === "source") && (live || heard[kind] === path);
+  // The SRT port was changed, and there is no address until MediaMTX has started anew; or the
+  // headphones were connected or taken away.
+  const line = lines.get(path);
+  if (!wanted || line?.url !== url || line?.device !== device) closeLine(path);
   if (wanted && !lines.has(path)) void openLine(kind, path, url);
   byId(`listen-${path}`).hidden = !possible;
   draw(
@@ -305,9 +266,8 @@ export async function drawListening({ source, file, dubs, settings }) {
   if (!devices.length) await loadDevices();
   if (headphones !== settings.headphones) {
     headphones = settings.headphones;
-    // Opened again below on the new headphones, or silent if there are none.
-    if (chosenDevice()) for (const path of lines.keys()) closeLine(path);
-    else stopAll();
+    // Each line is opened again below on the new headphones.
+    if (!chosenDevice()) stopAll();
   }
   drawRow(
     "source",

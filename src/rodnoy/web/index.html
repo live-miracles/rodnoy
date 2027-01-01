@@ -34,6 +34,22 @@
           <select id="add-dub" aria-label="Add a Dub"></select>
         </div>
         <article class="card source-bar">
+          <div id="preview" hidden>
+            <video
+              id="preview-video"
+              aria-label="The Source"
+              muted
+              playsinline
+              hidden
+            ></video>
+            <canvas
+              id="preview-meter"
+              width="12"
+              height="108"
+              role="img"
+              aria-label="Levels of the Source, left and right"
+            ></canvas>
+          </div>
           <h3>Source</h3>
           <div id="source-state" class="row"></div>
           <div id="test-file"></div>

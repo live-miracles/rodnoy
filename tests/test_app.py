@@ -67,6 +67,9 @@ class FakeEngine:
     def listen_url(self, path: str) -> str:
         return f"http://listen/{path}"
 
+    def preview_url(self) -> str:
+        return "http://preview"
+
     def close(self) -> None:
         pass
 

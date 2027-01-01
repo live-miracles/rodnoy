@@ -22,6 +22,7 @@ import { drawSetup } from "./setup.js";
 import { drawTermLanguages, showTerms, watchSelection } from "./terms.js";
 import { doll } from "./doll.js";
 import { drawListening, hearsSource, listensToSource } from "./listen.js";
+import { drawPreview } from "./preview.js";
 
 const REFRESH_MS = 300;
 let settingsFilled = false;
@@ -83,7 +84,7 @@ function testFile({ name, playing, error }) {
   ];
 }
 
-/** The Source is only looked at while a Dub runs or the Operator listens. */
+/** A missing Source is only a fault while a Dub runs or the Operator listens. */
 function sourceState([live, looked, address]) {
   if (live) return [statusLight("Live", "live")];
   return [
@@ -114,11 +115,7 @@ const statusLight = (text, light) =>
 function drawSource(live, looked) {
   const light = document.querySelector("#source .light");
   light.className = `light ${live ? "live" : looked ? "bad" : ""}`;
-  const text = live
-    ? "Source is live"
-    : looked
-      ? "No Source"
-      : "Source not in use";
+  const text = live ? "Source is live" : "No Source";
   byId("source-text").textContent = byId("source").title = text;
 }
 
@@ -440,6 +437,7 @@ async function refresh() {
     const live = state.source.live || hearsSource();
     const looked = anyRunning || listensToSource();
     drawSource(live, looked);
+    drawPreview(live, state.source.preview);
     drawSourceDetails(state.source);
     draw("source-state", [live, looked, state.source.address], sourceState);
     draw("test-file", state.file, testFile);

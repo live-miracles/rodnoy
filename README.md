@@ -22,6 +22,8 @@ encoder or vMix ──SRT──► MediaMTX ──► rodnoy
 
 To try rodnoy without a live feed, choose a sound or video file under **Test file** on the Dubs screen and play it. It is sent on a loop in place of the live feed, and is refused while a live Source is connected.
 
+While there is a Source, the Dubs screen shows a small preview of it, with its left and right levels.
+
 To hear the Source or a Dub, choose your headphones under **Settings** and press **Listen** on its card. You hear what rodnoy offers to vMix, about a second late. Rodnoy receives every live Dub muted, so listening starts at once. While you listen to the Source and a Dub together, the Source is lowered whenever the Dub speaks, about as in the final mix; the levels and times are under **Settings**, where it can also be turned off. Rodnoy never plays on the Windows default device, so that a Dub does not end up in a show.
 
 Every phrase of a Dub has its highest peak at about −5.5 dB, so it needs no auto-gain in vMix. vMix does the rest, such as ducking the Source under the Dub.
