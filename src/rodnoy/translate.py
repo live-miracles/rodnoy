@@ -10,12 +10,20 @@ from collections.abc import Sequence
 from typing import Any
 
 from rodnoy.languages import language_name
+from rodnoy.numbers import join_thousands, to_digits
 from rodnoy.terms import Term, TermList
 
 _CONTEXT_PHRASES = 3
 _TIMEOUT = 15
 # Loading the model from disk takes much longer than translating.
 _LOAD_TIMEOUT = 180
+
+# Tencent's translation models know their own prompts and no system message.
+_HY_MT = "hy-mt"
+# The subject decides what a word means: without it, “breath” became “exhalation” in Russian.
+_SUBJECT = "a live talk on yoga and meditation"
+# Without it, a model may answer in a dialect.
+_FORMAL_ARABIC = "formal Modern Standard Arabic (الفصحى), no dialect"
 
 _log = logging.getLogger(__name__)
 
@@ -45,7 +53,13 @@ class Translator:
 
     def translate(self, text: str, terms: TermList, spoken_language: str | None = None) -> str:
         """Translate one phrase, from the Source language unless told another was spoken."""
-        messages = self._messages(text, terms, spoken_language or self._source)
+        source = spoken_language or self._source
+        if source == "en":
+            digits = to_digits(text)
+            # A term may hold a number, which must stay as it is listed.
+            if terms.spoken_in(digits) == terms.spoken_in(text):
+                text = digits
+        messages = self._messages(text, terms, source)
         translation = self._ask(messages)
         missing = terms.missing(text, translation, self._target)
         if missing:
@@ -61,10 +75,14 @@ class Translator:
                 )
             except TranslationError as error:
                 _log.warning("Kept a translation with a misspelled term: %s", error)
+        translation = join_thousands(translation, text)
         self._context.append((text, translation))
         return translation
 
     def _messages(self, text: str, terms: TermList, source: str) -> list[dict[str, str]]:
+        known = [term for term in terms.spoken_in(text) if self._target in term.spellings]
+        if _HY_MT in self._model.lower():
+            return [{"role": "user", "content": self._hy_mt_prompt(text, known)}]
         target = language_name(self._target)
         system = (
             f"You are a simultaneous interpreter at a live talk. Translate what the speaker says "
@@ -73,7 +91,8 @@ class Translator:
             "be an unfinished sentence: translate only what is there. "
             f"Reply with the {target} translation alone, without notes or quotation marks."
         )
-        known = [term for term in terms.spoken_in(text) if self._target in term.spellings]
+        if self._target == "ar":
+            system += f" Write {_FORMAL_ARABIC}."
         if known:
             system += (
                 "\nWrite these terms as listed, changing only the grammatical ending where "
@@ -86,6 +105,32 @@ class Translator:
                 {"role": "assistant", "content": translation},
             ]
         return [*messages, {"role": "user", "content": text}]
+
+    def _hy_mt_prompt(self, text: str, known: Sequence[Term]) -> str:
+        """The prompt of Hy-MT's model card, with its parts for terms, context and style."""
+        prompt = ""
+        if known:
+            pairs = [
+                f"{term.source} translates to {term.spellings[self._target]}" for term in known
+            ]
+            prompt += "\n".join(["Reference the following translations:", *pairs]) + "\n\n"
+        if self._context:
+            said = " ".join(source_text for source_text, _ in self._context)
+            prompt += (
+                f"[Background Information]\nThis is {_SUBJECT}. The speaker just said: {said}\n\n"
+            )
+        style = f"accurate and natural, as said in {_SUBJECT}"
+        if self._target == "ar":
+            style += f", {_FORMAL_ARABIC}"
+        if any(letter.isdigit() for letter in text):
+            # Written out, a number may come back as another one.
+            style += ", numbers in digits (0-9)"
+        return (
+            f"{prompt}Please translate the following text into {language_name(self._target)}. "
+            f"Note that the translation style must strictly conform to [{style}]. "
+            "Only output the translated result without any additional explanation:\n\n"
+            f"{text}"
+        )
 
     def _spellings(self, terms: Sequence[Term]) -> str:
         return "\n".join(f"{term.source} = {term.spellings[self._target]}" for term in terms)

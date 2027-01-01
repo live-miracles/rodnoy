@@ -83,6 +83,59 @@ def test_a_term_wrong_twice_does_not_hold_up_the_dub(ollama: FakeOllama) -> None
     assert len(ollama.requests) == 2
 
 
+def test_numbers_are_sent_as_digits(ollama: FakeOllama) -> None:
+    ollama.replies = ["Более 72 000 нади."]
+
+    text = Translator(ollama.url, "m", "en", "ru").translate("Seventy two thousand nadis.", TERMS)
+
+    assert ollama.requests[0]["messages"][-1]["content"] == "72000 nadis."
+    assert text == "Более 72000 нади."
+
+
+def test_a_number_in_a_term_stays_as_listed(ollama: FakeOllama) -> None:
+    ollama.replies = ["Сто двенадцать путей."]
+    terms = TermList((Term("Forty Eight Ways", spellings={"ru": "Сто двенадцать путей"}),))
+
+    Translator(ollama.url, "m", "en", "ru").translate("Forty eight ways.", terms)
+
+    assert ollama.requests[0]["messages"][-1]["content"] == "Forty eight ways."
+
+
+def test_numbers_in_another_language_than_english_stay(ollama: FakeOllama) -> None:
+    ollama.replies = ["Привет."]
+
+    Translator(ollama.url, "m", "de", "ru").translate("Ten Brink", TERMS)
+
+    assert ollama.requests[0]["messages"][-1]["content"] == "Ten Brink"
+
+
+def test_hy_mt_gets_its_own_prompt_in_one_message(ollama: FakeOllama) -> None:
+    ollama.replies = ["Добро пожаловать.", "Ваша садхана."]
+    translator = Translator(ollama.url, "hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M", "en", "ru")
+
+    translator.translate("Welcome.", TERMS)
+    translator.translate("Your sadhana.", TERMS)
+
+    [message] = ollama.requests[-1]["messages"]
+    assert message["role"] == "user"
+    assert message["content"].startswith("Reference the following translations:\n")
+    assert "sadhana translates to садхана" in message["content"]
+    assert "Welcome." in message["content"]
+    assert "into Russian" in message["content"]
+    assert message["content"].endswith(":\n\nYour sadhana.")
+
+
+@pytest.mark.parametrize("model", ["hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M", "qwen3:8b"])
+def test_arabic_is_asked_for_without_dialect(ollama: FakeOllama, model: str) -> None:
+    ollama.replies = ["أهلا.", "Привет."]
+
+    Translator(ollama.url, model, "en", "ar").translate("Hello.", TERMS)
+    Translator(ollama.url, model, "en", "ru").translate("Hello.", TERMS)
+
+    assert "Modern Standard Arabic" in prompt_of(ollama.requests[0])
+    assert "Arabic" not in prompt_of(ollama.requests[1])
+
+
 def test_an_ollama_error_is_reported(ollama: FakeOllama) -> None:
     ollama.status = 500
 

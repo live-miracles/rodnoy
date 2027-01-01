@@ -221,9 +221,9 @@ def test_each_phrase_is_shown_with_its_translation_and_delay(app: App) -> None:
 
 def test_a_skipped_phrase_says_why(app: App) -> None:
     app.on_utterance(utterance())
-    report(app, Skipped(1, "Welcome.", "too late"))
+    report(app, Skipped(1, "Welcome.", "Piper did not speak"))
 
-    assert app.state()["phrases"][0]["dubs"]["ru"]["status"] == "too late"
+    assert app.state()["phrases"][0]["dubs"]["ru"]["status"] == "Piper did not speak"
 
 
 def test_only_the_latest_phrases_are_kept(app: App) -> None:
@@ -324,10 +324,12 @@ def test_headphones_and_volumes_can_change_while_a_dub_runs_and_are_kept(
     app.choose_headphones("Headphones (USB)")
     app.set_volume("source", 20)
     app.set_volume("dub", 80)
+    app.set_ducking({"ducking": False, "duck_reduced_db": -30})
 
     settings = open_app(engine, site, tmp_path).state()["settings"]
     assert settings["headphones"] == "Headphones (USB)"
     assert (settings["source_volume"], settings["dub_volume"]) == (20, 80)
+    assert (settings["ducking"], settings["duck_reduced_db"]) == (False, -30)
 
 
 @pytest.mark.parametrize(("of", "percent"), [("source", 101), ("source", -1), ("vMix", 50)])
@@ -630,3 +632,22 @@ def test_a_term_list_that_cannot_be_saved_is_not_used(app: App, tmp_path: Path) 
 
     assert [term["source"] for term in app.term_list()] == ["sadhana"]
     assert len(json.loads((tmp_path / "terms.json").read_text(encoding="utf-8"))) == 1
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"duck_down_ms": -1},
+        {"duck_full_db": 1},
+        {"duck_full_db": None},
+        {"duck_reduced_db": -3},
+        {"srt_port": 9000},
+    ],
+)
+def test_wrong_ducking_is_refused(app: App, changes: dict[str, object]) -> None:
+    before = app.state()["settings"]
+
+    with pytest.raises(ValueError):
+        app.set_ducking(changes)
+
+    assert app.state()["settings"] == before

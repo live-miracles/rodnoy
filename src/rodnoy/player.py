@@ -6,25 +6,6 @@ from pathlib import Path
 from rodnoy import processes
 
 _STOP_SECONDS = 5
-# Reading a Source that is there takes a second or two; one that is not there fails at once.
-_PROBE_SECONDS = 10
-
-
-def is_published(ffmpeg: Path, url: str) -> bool:
-    """Whether something is sending to the address `url` reads."""
-    process = processes.start(
-        [
-            *(ffmpeg, "-nostdin", "-loglevel", "quiet", "-analyzeduration", "500000"),
-            *("-i", url, "-t", "0.1", "-map", "0", "-c", "copy", "-f", "null", "-"),
-        ]
-    )
-    try:
-        return process.wait(_PROBE_SECONDS) == 0
-    except subprocess.TimeoutExpired:
-        # Something answers, so better not to send over it.
-        return True
-    finally:
-        processes.stop(process)
 
 
 class FilePlayer:

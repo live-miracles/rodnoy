@@ -75,3 +75,41 @@ def test_the_headphones_menu_shows_the_choice_at_once(browser: Browser) -> None:
         window.settle()
         expect(menu).to_have_value(name)
         assert window.backend.app.state()["settings"]["headphones"] == name
+
+
+def test_every_live_dub_is_received_before_anyone_listens(browser: Browser) -> None:
+    with open_window(browser, "live") as window:
+        asked: set[str] = set()
+        window.page.on("request", lambda request: asked.add(request.url.rpartition("/listen/")[2]))
+        window.settle()
+        name = window.page.locator("#headphones option").nth(1).text_content()
+        window.backend.app.choose_headphones(name or "")
+        window.settle()
+        window.page.wait_for_timeout(500)
+
+        assert {"source", "ru", "de"} <= asked
+        # Not the Dub that is stopped.
+        assert "es" not in asked
+        button = window.page.locator("#listen-ru button")
+        expect(button).to_have_attribute("aria-pressed", "false")
+        button.click()
+        expect(button).to_have_attribute("aria-pressed", "true")
+
+
+def test_ducking_is_changed_and_a_wrong_value_goes_back(browser: Browser) -> None:
+    with open_window(browser, "idle") as window:
+        window.settle()
+        window.show("settings")
+        level = window.page.locator('[name="duck_reduced_db"]')
+        expect(level).to_have_value("-24")
+        level.fill("-30")
+        level.blur()
+        window.settle()
+        assert window.backend.app.state()["settings"]["duck_reduced_db"] == -30
+
+        level.fill("5")
+        level.blur()
+        expect(level).to_have_value("-30")
+
+        window.page.locator("#ducking").click()
+        expect(level).to_be_hidden()

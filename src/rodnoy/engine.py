@@ -12,7 +12,7 @@ from rodnoy.dub import Dub, DubEvent
 from rodnoy.language_guard import LanguageGuard
 from rodnoy.listener import Listener, Utterance
 from rodnoy.mediamtx import SOURCE_PATH, MediaMtx
-from rodnoy.player import FilePlayer, is_published
+from rodnoy.player import FilePlayer
 from rodnoy.recognise import Recogniser, SpeechDetector
 from rodnoy.sender import Sender
 from rodnoy.settings import Settings
@@ -31,9 +31,6 @@ class Programs:
 
     def source(self, url: str) -> SourceReader:
         return SourceReader(paths.FFMPEG, url)
-
-    def is_published(self, url: str) -> bool:
-        return is_published(paths.FFMPEG, url)
 
     def player(self, file: Path, url: str) -> FilePlayer:
         return FilePlayer(paths.FFMPEG, file, url, paths.HOME / "player.log")
@@ -98,7 +95,7 @@ class Engine:
             if not mediamtx:
                 raise ValueError("Rodnoy is not receiving on its SRT port")
             self._close_player()
-            if self._programs.is_published(mediamtx.url("read", SOURCE_PATH)):
+            if mediamtx.is_published(SOURCE_PATH):
                 raise ValueError("A live Source is connected. Stop sending it to play a file.")
             self._player = self._programs.player(file, mediamtx.url("publish", SOURCE_PATH))
 

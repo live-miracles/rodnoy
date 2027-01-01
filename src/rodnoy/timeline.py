@@ -1,7 +1,7 @@
 """Turns spoken phrases into a Dub's sound, which never stops."""
 
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from threading import Lock
 
 import numpy as np
@@ -9,11 +9,11 @@ from numpy.typing import NDArray
 
 type Samples = NDArray[np.int16]
 
-# A phrase that ended this long ago is given up if it had to wait behind another one, or if a
-# newer one waits. One that came late by itself is spoken, so a slow PC never silences a Dub.
-TOO_LATE_SECONDS = 5
-# Seconds of speech waiting to be spoken, and how fast the next phrase should then be.
-_SPEEDS = ((1.5, 1.2), (0.3, 1.1), (0.0, 1.0))
+# Seconds of speech waiting to be spoken, and how fast the next phrase should then be. Nothing is
+# ever left out for being late: the Dub catches up by speaking faster and in the speaker's pauses.
+_SPEEDS = ((9.0, 1.5), (6.0, 1.4), (3.5, 1.3), (1.5, 1.2), (0.3, 1.1), (0.0, 1.0))
+# Silence between two phrases that follow each other, like a speaker's breath.
+_GAP_SECONDS = 0.3
 _TEXT_STAYS_SECONDS = 4
 
 
@@ -38,7 +38,6 @@ class Block:
     # The phrase that starts in this block, and how far it is behind the speaker.
     started: Speech | None = None
     delay: float = 0.0
-    skipped: list[Speech] = field(default_factory=list)
 
 
 class Timeline:
@@ -50,9 +49,7 @@ class Timeline:
         self._waiting: deque[Speech] = deque()
         self._rest: Samples = np.zeros(0, dtype=np.int16)
         self._text = ""
-        self._spoken_at = 0.0
-        # Whether the last block held speech.
-        self._speaking = False
+        self._spoken_at = float("-inf")
 
     def add(self, speech: Speech) -> None:
         with self._lock:
@@ -75,17 +72,12 @@ class Timeline:
     def next(self, samples: int, now: float) -> Block:
         """The next block of sound: speech if there is any, silence otherwise."""
         with self._lock:
-            started, skipped = None, []
-            if not len(self._rest):
-                spare = 0 if self._speaking else 1
-                while len(self._waiting) > spare and is_too_late(self._waiting[0].ended_at, now):
-                    skipped.append(self._waiting.popleft())
-                if self._waiting:
-                    started = self._waiting.popleft()
-                    self._rest = started.audio
-                    self._text = started.text
+            started = None
+            if not len(self._rest) and self._waiting and now - self._spoken_at >= _GAP_SECONDS:
+                started = self._waiting.popleft()
+                self._rest = started.audio
+                self._text = started.text
             audio = np.zeros(samples, dtype=np.int16)
-            self._speaking = len(self._rest) > 0
             if len(self._rest):
                 spoken = self._rest[:samples]
                 audio[: len(spoken)] = spoken
@@ -94,8 +86,4 @@ class Timeline:
             elif now - self._spoken_at > _TEXT_STAYS_SECONDS:
                 self._text = ""
             delay = now - started.ended_at if started else 0.0
-            return Block(audio, self._text, started, delay, skipped)
-
-
-def is_too_late(ended_at: float, now: float) -> bool:
-    return now - ended_at > TOO_LATE_SECONDS
+            return Block(audio, self._text, started, delay)

@@ -5,6 +5,8 @@ import logging
 import socket
 import subprocess
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from threading import Event, Lock, Thread
 
@@ -13,12 +15,13 @@ from rodnoy import processes
 SOURCE_PATH = "source"
 _START_SECONDS = 10
 _RESTART_SECONDS = 1
+_ANSWER_SECONDS = 5
 
 _log = logging.getLogger(__name__)
 
 
 class MediaMtxError(Exception):
-    """MediaMTX did not start."""
+    """MediaMTX did not start or does not answer."""
 
 
 class MediaMtx:
@@ -27,6 +30,7 @@ class MediaMtx:
     def __init__(self, program: Path, ffmpeg: Path, folder: Path, srt_port: int) -> None:
         self.srt_port = srt_port
         self._listen_address = f"127.0.0.1:{_free_port(socket.SOCK_STREAM)}"
+        self._api_address = f"127.0.0.1:{_free_port(socket.SOCK_STREAM)}"
         config = folder / "mediamtx.json"
         folder.mkdir(parents=True, exist_ok=True)
         # MediaMTX reads YAML, and every JSON file is also YAML.
@@ -53,6 +57,20 @@ class MediaMtx:
         """Where the window gets the sound of `path` over WebRTC."""
         return f"http://{self._listen_address}/listen-{path}/whep"
 
+    def is_published(self, path: str) -> bool:
+        """Whether something is sending to `path`."""
+        try:
+            with urllib.request.urlopen(
+                f"http://{self._api_address}/v3/paths/get/{path}", timeout=_ANSWER_SECONDS
+            ) as response:
+                return bool(json.load(response)["online"])
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return False
+            raise MediaMtxError(f"MediaMTX answered {error.code}") from error
+        except (OSError, ValueError, KeyError) as error:
+            raise MediaMtxError(f"MediaMTX does not answer: {error}") from error
+
     def _config(self, ffmpeg: Path) -> dict[str, object]:
         # Browsers do not play AAC over WebRTC, so they get a copy of the sound in Opus.
         # MediaMTX fills in the names after the dollar signs.
@@ -70,6 +88,9 @@ class MediaMtx:
             "rtmp": False,
             "hls": False,
             "moq": False,
+            # For rodnoy itself, to ask what is being sent.
+            "api": True,
+            "apiAddress": self._api_address,
             "srt": True,
             "srtAddress": f":{self.srt_port}",
             # For the window on this PC only.

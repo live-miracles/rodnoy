@@ -29,7 +29,8 @@ def _windows(seconds: float) -> int:
 # Speech starts above START and is over once it stays below STOP.
 _START = 0.5
 _STOP = 0.35
-_PAUSE = _windows(0.4)
+# Shorter pauses often come in the middle of a sentence, and Whisper then ends it with a full stop.
+_PAUSE = _windows(0.6)
 _SHORTEST = _windows(0.25)
 _LONGEST = _windows(8)
 # Quiet audio kept around the speech, so soft first and last sounds are not lost.
@@ -44,6 +45,11 @@ class PhraseCutter:
         self._quiet = 0
         # The phrase goes on from one that was cut without a pause.
         self._continues = False
+
+    @property
+    def speaking(self) -> bool:
+        """Whether a phrase has begun and not ended yet."""
+        return bool(self._windows) or self._continues
 
     def feed(self, window: Audio, probability: float) -> Phrase | None:
         """Take the next window with its speech probability; return a phrase that just ended."""

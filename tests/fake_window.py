@@ -202,7 +202,9 @@ def _live(backend: Backend) -> None:
         for language, translation in zip(("ru", "de"), translations, strict=True):
             backend.app.on_dub(language, Translated(utterance, translation, 0.6, 0.2))
             if number == 2 and language == "de":
-                backend.app.on_dub(language, Skipped(number, text, "too late"))
+                backend.app.on_dub(
+                    language, Skipped(number, text, "Piper did not speak: timed out")
+                )
             elif number < len(_PHRASES):
                 backend.app.on_dub(language, Spoken(number, translation, 2.4))
 

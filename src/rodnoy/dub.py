@@ -8,9 +8,10 @@ from queue import SimpleQueue
 from threading import Event, Thread
 
 from rodnoy.listener import Utterance
+from rodnoy.loudness import even_out
 from rodnoy.sender import Sender
 from rodnoy.terms import TermList
-from rodnoy.timeline import Block, Speech, Timeline, is_too_late
+from rodnoy.timeline import Block, Speech, Timeline
 from rodnoy.translate import Translator
 from rodnoy.voice import Voice
 
@@ -36,7 +37,7 @@ class Spoken:
 
 @dataclass(frozen=True)
 class Skipped:
-    """A phrase the Dub left out, because it was too late or because a step failed."""
+    """A phrase the Dub left out, because a step failed or the Dub was stopped."""
 
     phrase: int
     text: str
@@ -81,8 +82,6 @@ class Dub:
 
     def _next_block(self, samples: int) -> Block:
         block = self._timeline.next(samples, time.monotonic())
-        for speech in block.skipped:
-            self._report(Skipped(speech.phrase, speech.text, "too late"))
         if block.started:
             self._report(Spoken(block.started.phrase, block.started.text, block.delay))
         return block
@@ -99,9 +98,6 @@ class Dub:
 
     def _run(self) -> None:
         while (utterance := self._utterances.get()) and not self._closed.is_set():
-            if is_too_late(utterance.ended_at, time.monotonic()) and not self._utterances.empty():
-                self._report(Skipped(utterance.number, utterance.text, "too late"))
-                continue
             try:
                 self._dub(utterance)
             except Exception as error:
@@ -116,7 +112,9 @@ class Dub:
         translation = self.translator.translate(utterance.text, terms, utterance.language)
         translated = time.monotonic()
         read_aloud = terms.pronounce(translation, self._language)
-        audio = self._voice.speak(read_aloud, self._timeline.speed())
+        audio = even_out(
+            self._voice.speak(read_aloud, self._timeline.speed()), self._voice.sample_rate
+        )
         spoken = time.monotonic()
         self._report(Translated(utterance, translation, translated - started, spoken - translated))
         self._timeline.add(Speech(utterance.number, translation, audio, utterance.ended_at))

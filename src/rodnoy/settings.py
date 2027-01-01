@@ -6,13 +6,22 @@ from pathlib import Path
 from rodnoy.storage import read_json, write_json
 
 THEMES = ("dark", "light")
+# The lowest and highest value of each ducking setting.
+DUCKING = {
+    "duck_threshold_db": (-60, 0),
+    "duck_reduced_db": (-60, 0),
+    "duck_full_db": (-60, 0),
+    "duck_down_ms": (0, 10_000),
+    "duck_silence_ms": (0, 30_000),
+    "duck_up_ms": (0, 10_000),
+}
 
 
 @dataclass(frozen=True)
 class Settings:
     source_language: str = "en"
     ollama_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen3:8b"
+    ollama_model: str = "hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M"
     srt_port: int = 8890
     # Also translate speech in other languages than the Source language.
     translate_others: bool = False
@@ -23,6 +32,16 @@ class Settings:
     # How loud the Operator hears each, in percent.
     source_volume: int = 50
     dub_volume: int = 50
+    # Lower the Source in the headphones while the Dub speaks, as vMix does in the show.
+    ducking: bool = True
+    # How, as in vmix-master's Translator script. Its fade down takes longer, 900 ms, because there
+    # the Dub is delayed by 800 ms.
+    duck_threshold_db: int = -20
+    duck_reduced_db: int = -24
+    duck_full_db: int = -6
+    duck_down_ms: int = 350
+    duck_silence_ms: int = 2000
+    duck_up_ms: int = 2000
     # The Voice of each Dub, by Target language; empty while none is chosen.
     dubs: dict[str, str] = field(default_factory=lambda: {"ru": "ru_RU-dmitri-medium"})
 

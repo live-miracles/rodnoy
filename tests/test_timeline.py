@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from rodnoy.timeline import Speech, Timeline
 
@@ -78,57 +79,58 @@ def test_the_dub_speaks_faster_the_further_it_falls_behind() -> None:
 
     assert speeds[0] == 1.0
     assert speeds == sorted(speeds)
-    assert speeds[-1] == 1.2
+    assert speeds[-1] == 1.3
 
 
-def test_a_phrase_that_is_too_late_is_skipped_for_a_newer_one() -> None:
+def test_a_late_phrase_is_spoken_before_a_newer_one() -> None:
     timeline = Timeline(RATE)
     timeline.add(speech("old", ended_at=0))
-    timeline.add(speech("new", ended_at=7))
+    timeline.add(speech("new", ended_at=27))
 
-    block = timeline.next(100, now=8)
+    texts = [text for _, _, text in play(timeline, start=30, seconds=5)]
 
-    assert block.text == "new"
-    assert [skipped.text for skipped in block.skipped] == ["old"]
+    assert texts[0] == "old"
+    assert texts[-1] == "new"
 
 
-def test_a_late_phrase_is_still_spoken_when_nothing_newer_waits() -> None:
+def test_phrases_that_follow_each_other_have_a_short_gap_between_them() -> None:
     timeline = Timeline(RATE)
-    timeline.add(speech("only", ended_at=0))
+    timeline.add(speech("one", seconds=1))
+    timeline.add(speech("two", seconds=1))
 
-    assert timeline.next(100, now=20).text == "only"
+    voiced = [voiced for _, voiced, _ in play(timeline, start=0, seconds=3)]
+
+    gap = voiced[10:].index(True)
+    assert 2 <= gap <= 4
+    assert voiced == [True] * 10 + [False] * gap + [True] * 10 + [False] * (10 - gap)
 
 
 def dub_nonstop_speech(longer_by: float) -> tuple[list[float], int]:
-    """Two minutes of 8 s phrases without a pause; return each delay and how many were left out."""
+    """Two minutes of 8 s phrases without a pause; return each delay and how many were added."""
     timeline = Timeline(RATE)
     delays: list[float] = []
-    left_out = 0
-    for tenth in range(1200):
+    added = 0
+    for tenth in range(1400):
         now = tenth / 10
         # Each phrase is ready to be spoken 2.5 s after the speaker ended it.
-        if tenth >= 105 and (tenth - 105) % 80 == 0:
+        if 105 <= tenth < 1200 and (tenth - 105) % 80 == 0:
             seconds = 8 * longer_by / timeline.speed()
             timeline.add(speech("phrase", seconds, ended_at=now - 2.5))
+            added += 1
         block = timeline.next(100, now)
-        left_out += len(block.skipped)
         if block.started:
             delays.append(block.delay)
-    return delays, left_out
+    return delays, added
 
 
-def test_nonstop_speech_that_gets_longer_in_translation_stays_within_five_seconds() -> None:
-    delays, left_out = dub_nonstop_speech(longer_by=1.2)
+@pytest.mark.parametrize(("longer_by", "longest_delay"), [(1.1, 5), (1.3, 10)])
+def test_nonstop_speech_that_gets_longer_in_translation_is_spoken_whole(
+    longer_by: float, longest_delay: float
+) -> None:
+    delays, added = dub_nonstop_speech(longer_by)
 
-    assert max(delays) <= 5
-    assert left_out == 0
-
-
-def test_speech_too_long_to_keep_up_with_loses_a_phrase_rather_than_falling_behind() -> None:
-    delays, left_out = dub_nonstop_speech(longer_by=1.3)
-
-    assert max(delays) <= 5
-    assert 0 < left_out < len(delays) / 2
+    assert len(delays) == added
+    assert max(delays) <= longest_delay
 
 
 def test_a_dub_on_a_slow_pc_is_late_but_never_silent() -> None:

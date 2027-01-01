@@ -14,5 +14,9 @@ It chains three local models: speech recognition (Whisper), translation (a local
 
 - vMix expects video on an SRT input, so each Dub carries a small, low-frame-rate picture, which shows the translated text.
 - A Dub's audio must never stop: silence fills the gaps between spoken phrases, so the vMix input stays live and a stopped Dub is visible at once.
+- Rodnoy levels the voice itself: Piper brings every phrase to full scale, which vMix's auto-gain script, whose gain starts at 0 dB, cannot lower.
+- A Dub leaves nothing out for being late. An unfinished sentence waits for its end before it is translated, and a Dub that falls behind speaks faster, up to 1.5 times, and catches up in the speaker's pauses. So during fast speech the delay can go beyond the target of 3–5 s. Phrases were once skipped after 5 s, and the listener lost whole sentences.
 - Piper's current release is GPL-3, so rodnoy downloads it and runs it as a separate program rather than bundling or importing it.
+- One translation model, Hy-MT3 7B, serves every Dub: two do not fit beside Whisper on 8 GB. In small tests from English into Russian, German, French, Italian, Chinese and Arabic it made few mistakes in meaning. In Russian it was about as good as YandexGPT 5 Lite, which fails in Arabic. TranslateGemma 4B got more wrong, such as “stand” for “sit” in German, and so did qwen3 8B in Russian, German and Arabic, the languages it was tried in. Native speakers have not checked this.
+- Numbers from ten on go to the translation model as digits, because it got some wrong as words (72,000 became 220,000 in German). The Voice then reads digits, in Russian sometimes with the wrong case ending.
 - Whisper and the LLM share the GPU's memory. On 8 GB this limits the translation model to about 8B parameters at 4-bit.

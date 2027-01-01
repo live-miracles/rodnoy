@@ -173,6 +173,82 @@
               >
               <select id="headphones"></select>
             </label>
+            <label class="setting">
+              <span
+                >Lower the Source while the Dub speaks<small
+                  >In the headphones only, when you listen to both: about how
+                  the final mix in vMix sounds.</small
+                ></span
+              >
+              <input type="checkbox" id="ducking">
+            </label>
+            <div id="ducking-settings">
+              <label class="setting"
+                ><span
+                  >The Dub speaks above<small
+                    >dB. Closer to 0 is less sensitive.</small
+                  ></span
+                ><input
+                  type="number"
+                  name="duck_threshold_db"
+                  min="-60"
+                  max="0"
+                  step="1"
+                  required
+                ></label
+              ><label class="setting"
+                ><span>Source while the Dub speaks<small>dB</small></span><input
+                  type="number"
+                  name="duck_reduced_db"
+                  min="-60"
+                  max="0"
+                  step="1"
+                  required
+                ></label
+              ><label class="setting"
+                ><span
+                  >Source while the Dub is silent<small
+                    >dB. 0 is full volume.</small
+                  ></span
+                ><input
+                  type="number"
+                  name="duck_full_db"
+                  min="-60"
+                  max="0"
+                  step="1"
+                  required
+                ></label
+              ><label class="setting"
+                ><span>Fade down<small>ms</small></span><input
+                  type="number"
+                  name="duck_down_ms"
+                  min="0"
+                  max="10000"
+                  step="1"
+                  required
+                ></label
+              ><label class="setting"
+                ><span
+                  >Silence before the Source comes back<small>ms</small></span
+                ><input
+                  type="number"
+                  name="duck_silence_ms"
+                  min="0"
+                  max="30000"
+                  step="1"
+                  required
+                ></label
+              ><label class="setting"
+                ><span>Fade up<small>ms</small></span><input
+                  type="number"
+                  name="duck_up_ms"
+                  min="0"
+                  max="10000"
+                  step="1"
+                  required
+                ></label
+              >
+            </div>
           </section>
           <form id="settings-form" class="card">
             <h3>Dubbing</h3>

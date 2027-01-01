@@ -13,7 +13,7 @@ from rodnoy.dub import DubEvent, Skipped, Spoken, Translated
 from rodnoy.languages import LANGUAGES, language_name
 from rodnoy.listener import Utterance
 from rodnoy.mediamtx import SOURCE_PATH, local_address
-from rodnoy.settings import THEMES, Settings, load_settings, save_settings
+from rodnoy.settings import DUCKING, THEMES, Settings, load_settings, save_settings
 from rodnoy.storage import set_aside_if_broken
 from rodnoy.terms import Term, TermList, is_new_variant
 from rodnoy.terms_csv import read_csv, write_csv
@@ -271,6 +271,24 @@ class App:
         """Choose the sound device to listen on, which may be done while Dubs run."""
         with self._lock:
             self._save(replace(self._settings, headphones=name))
+
+    def set_ducking(self, changes: Mapping[str, object]) -> None:
+        """Change whether and how the Operator hears the Source lower while the Dub speaks."""
+        with self._lock:
+            changed = self._settings
+            for name, value in changes.items():
+                if name == "ducking" and isinstance(value, bool):
+                    changed = replace(changed, ducking=value)
+                elif name in DUCKING and isinstance(value, int) and not isinstance(value, bool):
+                    low, high = DUCKING[name]
+                    if not low <= value <= high:
+                        raise ValueError(f"Choose a value from {low} to {high}")
+                    changed = replace(changed, **{name: value})
+                else:
+                    raise ValueError(f"{value!r} does not work as the setting {name}")
+            if changed.duck_reduced_db > changed.duck_full_db:
+                raise ValueError("The Source must not be louder while the Dub speaks")
+            self._save(changed)
 
     def set_volume(self, of: str, percent: int) -> None:
         """Set how loud the Operator hears the `source` or the `dub`."""

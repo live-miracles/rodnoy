@@ -30,6 +30,11 @@ class FakeMediaMtx(MediaMtx):
     def __init__(self, srt_port: int) -> None:
         self.srt_port = srt_port
         self.closed = False
+        self.live_source = False
+
+    @override
+    def is_published(self, path: str) -> bool:
+        return self.live_source
 
     @override
     def listen_url(self, path: str) -> str:
@@ -46,7 +51,7 @@ class FakeSource(SourceReader):
         self._sound: SimpleQueue[Audio | None] = SimpleQueue()
 
     def say_something(self) -> None:
-        for loudness in [1.0] * 10 + [0.0] * 13:
+        for loudness in [1.0] * 10 + [0.0] * 20:
             self._sound.put(np.full(WINDOW, loudness, dtype=np.float32))
 
     @override
@@ -141,12 +146,7 @@ class FakePrograms(Programs):
         self.the_source = FakeSource()
         self.voices: list[FakeVoice] = []
         self.senders: dict[str, FakeSender] = {}
-        self.live_source = False
         self.players: list[FakePlayer] = []
-
-    @override
-    def is_published(self, url: str) -> bool:
-        return self.live_source
 
     @override
     def player(self, file: Path, url: str) -> FilePlayer:
@@ -437,7 +437,7 @@ def test_a_file_is_sent_as_the_source(show: Show) -> None:
 
 def test_a_file_is_not_played_over_a_live_source(show: Show) -> None:
     show.engine.open(8890)
-    show.programs.live_source = True
+    show.programs.servers[0].live_source = True
 
     with pytest.raises(ValueError, match="live Source"):
         show.engine.play_file(Path("talk.wav"))

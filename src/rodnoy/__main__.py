@@ -56,6 +56,7 @@ class PageApi:
         self.add_variant = app.add_variant
         self.choose_theme = app.choose_theme
         self.choose_headphones = app.choose_headphones
+        self.set_ducking = app.set_ducking
         self.set_volume = app.set_volume
         self._app = app
         self._setup = setup
