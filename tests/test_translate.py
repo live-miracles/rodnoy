@@ -136,6 +136,15 @@ def test_arabic_is_asked_for_without_dialect(ollama: FakeOllama, model: str) -> 
     assert "Arabic" not in prompt_of(ollama.requests[1])
 
 
+@pytest.mark.parametrize("model", ["hf.co/tencent/Hy-MT3-7B-GGUF:Q4_K_M", "qwen3:8b"])
+def test_the_audience_is_addressed_politely(ollama: FakeOllama, model: str) -> None:
+    ollama.replies = ["Привет."]
+
+    Translator(ollama.url, model, "en", "ru").translate("Hello.", TERMS)
+
+    assert "“вы”" in prompt_of(ollama.requests[0])
+
+
 def test_an_ollama_error_is_reported(ollama: FakeOllama) -> None:
     ollama.status = 500
 

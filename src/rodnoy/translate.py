@@ -22,6 +22,8 @@ _LOAD_TIMEOUT = 180
 _HY_MT = "hy-mt"
 # The subject decides what a word means: without it, “breath” became “exhalation” in Russian.
 _SUBJECT = "a live talk on yoga and meditation"
+# How to say “you” to an audience. Without it, a model mixes polite and familiar forms.
+_POLITE_YOU = {"de": "Sie", "fr": "vous", "it": "voi", "ru": "вы"}
 # Without it, a model may answer in a dialect.
 _FORMAL_ARABIC = "formal Modern Standard Arabic (الفصحى), no dialect"
 
@@ -91,6 +93,8 @@ class Translator:
             "be an unfinished sentence: translate only what is there. "
             f"Reply with the {target} translation alone, without notes or quotation marks."
         )
+        if (you := _POLITE_YOU.get(self._target)) is not None:
+            system += f" Always address the audience as “{you}”."
         if self._target == "ar":
             system += f" Write {_FORMAL_ARABIC}."
         if known:
@@ -120,6 +124,8 @@ class Translator:
                 f"[Background Information]\nThis is {_SUBJECT}. The speaker just said: {said}\n\n"
             )
         style = f"accurate and natural, as said in {_SUBJECT}"
+        if (you := _POLITE_YOU.get(self._target)) is not None:
+            style += f", always addressing the audience as “{you}”"
         if self._target == "ar":
             style += f", {_FORMAL_ARABIC}"
         if any(letter.isdigit() for letter in text):
